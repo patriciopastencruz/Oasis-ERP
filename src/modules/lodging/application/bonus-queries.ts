@@ -200,7 +200,8 @@ async function loadUnit(supabase: Supabase, unit: Unit, month: string, start: st
         closings: dueDays > 0 ? { due: dueDays, onTime: onTimeClosings, lateDays } : null,
         balances: { count: unpaid.length, total: unpaidTotal },
       },
-      orderCorrection,
+      // La corrección del orden es del bono de recepción del hostal; la evaluación de fin de semana de la persona de apoyo no la usa.
+      orderCorrection: weekendOnly ? null : orderCorrection,
     };
     return { input, result: computeBonus(input), counts: { dueDays, surveyResponses: surveys.length } };
   };
