@@ -60,6 +60,25 @@ describe("hoja ejecutiva", () => {
     expect(ctx.change).toBe(50);
   });
 
+  it("con pagos vigentes, el ingreso acumulado no arrastra lo que se anuló después de emitir el cierre", () => {
+    const ctx = executiveContext(
+      row("2025-03-30", 100000, 12, 5000),
+      [row("2025-03-01", 200000, 9, 1000), row("2025-02-10", 50000), row("2025-02-28", 70000)],
+      {
+        "2025-03-01": 150000, // el cierre congelado decía 200.000; se anuló un pago de 50.000
+        "2025-03-15": 20000, // un día sin cierre también cuenta
+        "2025-03-30": 100000,
+        "2025-03-31": 999999, // después de la fecha del cierre: no entra
+        "2025-02-10": 40000,
+        "2025-02-28": 70000,
+        "2025-02-29": 5, // el mes anterior solo hasta el mismo día
+      },
+    );
+    expect(ctx.month.income).toBe(270000);
+    expect(ctx.month.previousIncome).toBe(110000);
+    expect(ctx.week[6].income).toBe(100000);
+  });
+
   it("acumula el mes a la fecha y lo compara con el mes anterior al mismo día", () => {
     const ctx = executiveContext(row("2025-03-30", 100000, 12, 5000), [
       row("2025-03-01", 200000, 9, 1000),

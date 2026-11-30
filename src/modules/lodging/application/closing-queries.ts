@@ -44,6 +44,37 @@ function toClosing(row: Row) {
   };
 }
 
+const santiagoDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" });
+
+/**
+ * Cobrado por día (neto de devoluciones) según los pagos confirmados hoy, igual que cuenta el cierre diario.
+ * A diferencia de los cierres emitidos, no arrastra pagos que se anularon o se corrigieron después.
+ */
+export async function liveReceivedByDay(supabase: Supabase, unitId: string, from: string, to: string) {
+  const out: Record<string, number> = {};
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from("lodging_reservation_payments")
+      .select("paid_at,amount,type")
+      .eq("business_unit_id", unitId)
+      .eq("status", "confirmed")
+      .gte("paid_at", `${addDays(from, -1)}T00:00:00Z`)
+      .lt("paid_at", `${addDays(to, 2)}T00:00:00Z`)
+      .order("paid_at")
+      .order("id")
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    for (const p of data ?? []) {
+      const day = santiagoDay.format(new Date(p.paid_at as string));
+      if (day < from || day > to) continue;
+      out[day] = (out[day] ?? 0) + (p.type === "refund" ? -Number(p.amount) : Number(p.amount));
+    }
+    if ((data?.length ?? 0) < pageSize) break;
+  }
+  return out;
+}
+
 export async function loadClosing(supabase: Supabase, id: string) {
   const { data, error } = await supabase
     .from("lodging_daily_closings")
@@ -70,8 +101,12 @@ export async function loadClosing(supabase: Supabase, id: string) {
     .lte("closing_date", addDays(row.closing_date, -1))
     .order("closing_date");
   if (historyError) throw historyError;
+  const live = await liveReceivedByDay(supabase, row.business_unit_id, executiveHistoryStart(row.closing_date), row.closing_date);
+  // Sin permiso para ver pagos la consulta vuelve vacía: ahí se mantienen los montos de los cierres emitidos.
+  const liveReceived = Object.keys(live).length ? live : undefined;
   return {
     ...toClosing(row),
+    liveReceived,
     expenses: (expenses ?? []).map((e) => {
       const cat = Array.isArray(e.lodging_finance_categories) ? e.lodging_finance_categories[0] : e.lodging_finance_categories;
       return {

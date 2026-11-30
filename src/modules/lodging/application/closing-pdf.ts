@@ -20,11 +20,13 @@ export async function buildDailyClosingPdf({
   unit,
   closing,
   history,
+  liveReceived,
   issuedBy,
 }: {
   unit: { code: string; name: string };
   closing: DailyClosing;
   history: ClosingHistoryRow[];
+  liveReceived?: Record<string, number>;
   issuedBy?: string | null;
 }) {
   const pdf = await PDFDocument.create();
@@ -33,6 +35,6 @@ export async function buildDailyClosingPdf({
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const logo = await loadLogo(pdf, unit.code);
-  drawExecutivePage(pdf, { regular, bold }, logo, { unitName: unit.name, closing, history, issuedBy });
+  drawExecutivePage(pdf, { regular, bold }, logo, { unitName: unit.name, closing, history, liveReceived, issuedBy });
   return pdf.save();
 }

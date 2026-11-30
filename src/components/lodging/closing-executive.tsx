@@ -71,14 +71,16 @@ export function ClosingExecutive({
   unitLogo,
   closing,
   history,
+  liveReceived,
 }: {
   unitName: string;
   unitLogo: string;
   closing: DailyClosing;
   history: ClosingHistoryRow[];
+  liveReceived?: Record<string, number>;
 }) {
   const m = closing.metrics;
-  const ctx = executiveContext(closing, history);
+  const ctx = executiveContext(closing, history, liveReceived);
   const occupancy = closing.total_rooms ? closing.occupied_rooms / closing.total_rooms : 0;
   const issued = closing.status === "issued";
 

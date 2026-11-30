@@ -70,13 +70,14 @@ export function drawExecutivePage(
     unitName: string;
     closing: DailyClosing;
     history: ClosingHistoryRow[];
+    liveReceived?: Record<string, number>;
     issuedBy?: string | null;
   },
 ) {
   const { regular: R, bold: B } = fonts;
   const { closing } = input;
   const m = closing.metrics;
-  const ctx = executiveContext(closing, input.history);
+  const ctx = executiveContext(closing, input.history, input.liveReceived);
   const extras = closingExtras(m);
   const page = pdf.addPage([W, H]);
 

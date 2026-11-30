@@ -32,7 +32,7 @@ export default async function ClosingDetailPage({
   ]);
   const loaded = await loadClosing(supabase, id);
   if (!loaded || loaded.closing.business_unit_id !== unit.id) notFound();
-  const { closing, expenses, history, issuedBy } = loaded;
+  const { closing, expenses, history, liveReceived, issuedBy } = loaded;
   const canManage = ctx.permissions.has("lodging.closings.manage");
   const canCreate = ctx.permissions.has("lodging.closings.create");
   const issued = closing.status === "issued";
@@ -82,6 +82,7 @@ export default async function ClosingDetailPage({
             unitLogo={getBusinessUnitBrand(unit.code).logo}
             closing={closing}
             history={history}
+            liveReceived={liveReceived}
           />
           <details className="group rounded-2xl border bg-white">
             <summary className="cursor-pointer list-none px-5 py-3 text-sm font-semibold text-[#0b4f9c] [&::-webkit-details-marker]:hidden">

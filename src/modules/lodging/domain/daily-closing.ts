@@ -233,8 +233,16 @@ export const monthName = (day: string) => monthNames[Number(day.slice(5, 7)) - 1
  * Contexto de la hoja ejecutiva: los 7 días terminados en la fecha del
  * cierre, el mes a la fecha y el mes anterior al mismo día. `previous` son
  * cierres emitidos anteriores a la fecha; el cierre actual se suma aparte.
+ * Un cierre emitido queda congelado: si después se anula o corrige un pago de
+ * ese día, su monto no cambia. Por eso el ingreso acumulado del mes se calcula
+ * con los pagos vigentes (`liveReceived`) cuando se entregan.
  */
-export function executiveContext(current: ClosingHistoryRow, previous: ClosingHistoryRow[]) {
+export function executiveContext(
+  current: ClosingHistoryRow,
+  previous: ClosingHistoryRow[],
+  /** Cobrado por día (fecha → monto) según los pagos confirmados hoy. Si viene, el ingreso acumulado sale de aquí y no de los cierres congelados. */
+  liveReceived?: Record<string, number>,
+) {
   const date = current.closing_date;
   const byDate = new Map(previous.filter((r) => r.closing_date < date).map((r) => [r.closing_date, r]));
   byDate.set(date, current);
@@ -254,6 +262,10 @@ export function executiveContext(current: ClosingHistoryRow, previous: ClosingHi
   const monthRows = [...byDate.values()].filter((r) => r.closing_date.slice(0, 7) === date.slice(0, 7));
   const sum = (rows: ClosingHistoryRow[], key: keyof ClosingHistoryRow) =>
     rows.reduce((s, r) => s + Number(r[key] ?? 0), 0);
+  const liveSum = (month: string, cutoff: string) =>
+    Object.entries(liveReceived ?? {})
+      .filter(([day]) => day.slice(0, 7) === month && day <= cutoff)
+      .reduce((total, [, amount]) => total + Number(amount), 0);
   const roomNights = sum(monthRows, "total_rooms");
   const dayOfMonth = Number(date.slice(8));
   const previousMonthDay = addDays(`${date.slice(0, 7)}-01`, -1);
@@ -273,14 +285,18 @@ export function executiveContext(current: ClosingHistoryRow, previous: ClosingHi
     })(),
     month: {
       name: monthName(date),
-      income: sum(monthRows, "total_received"),
+      income: liveReceived ? liveSum(date.slice(0, 7), date) : sum(monthRows, "total_received"),
       expense: sum(monthRows, "expense_total"),
       occupancy: roomNights ? (sum(monthRows, "occupied_rooms") * 100) / roomNights : 0,
       availablePerDay: monthRows.length ? Math.max(0, (roomNights - sum(monthRows, "occupied_rooms")) / monthRows.length) : 0,
       closedDays: monthRows.length,
       elapsedDays: dayOfMonth,
       previousName: monthName(previousMonthDay),
-      previousIncome: previousMonthRows.length ? sum(previousMonthRows, "total_received") : null,
+      previousIncome: previousMonthRows.length
+        ? liveReceived
+          ? liveSum(previousMonthDay.slice(0, 7), previousCutoff)
+          : sum(previousMonthRows, "total_received")
+        : null,
     },
   };
 }
