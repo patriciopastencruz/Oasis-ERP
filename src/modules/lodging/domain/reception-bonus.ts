@@ -83,6 +83,8 @@ export type BonusRow = {
   factor: number;
   earned: number;
   note: string | null;
+  /** Administración dio el indicador por cumplido: se muestra «Corregido» y suma sus puntos completos. */
+  corrected: boolean;
   /** Criterios de cumple / no cumple de los indicadores sin término medio. */
   criteria: BonusCriterion[];
 };
@@ -133,17 +135,18 @@ export function computeBonus(input: BonusInput) {
     key: BonusKey,
     value: number | null,
     goal: number | null,
-    evaluate: () => { factor: number; note?: string; criteria?: BonusCriterion[] } | { na: string },
+    evaluate: () => { factor: number; note?: string; criteria?: BonusCriterion[]; corrected?: boolean } | { na: string },
   ): BonusRow => {
     const label = BONUS_INDICATORS.find((i) => i.key === key)!.label;
     const base = { key, label, weight: input.weights[key], effectiveWeight: 0, value, goal, earned: 0 };
     const out = evaluate();
-    if ("na" in out) return { ...base, status: "na", factor: 0, note: out.na, criteria: [] };
+    if ("na" in out) return { ...base, status: "na", factor: 0, note: out.na, criteria: [], corrected: false };
     return {
       ...base,
       factor: out.factor,
       status: out.factor === 1 ? "met" : out.factor === 0.5 ? "half" : "miss",
       note: out.note ?? null,
+      corrected: out.corrected ?? false,
       criteria: out.criteria ?? [],
     };
   };
@@ -220,7 +223,7 @@ export function computeBonus(input: BonusInput) {
       }
       if (!criteria.length) return { na: "Sin datos de orden" };
       const correction = input.orderCorrection?.trim();
-      if (correction) return { factor: 1, criteria, note: `Corrección de administración: se considera cumplido. ${correction}` };
+      if (correction) return { factor: 1, criteria, corrected: true };
       return { factor: criteria.every((c) => c.ok) ? 1 : 0, criteria };
     }),
   ];

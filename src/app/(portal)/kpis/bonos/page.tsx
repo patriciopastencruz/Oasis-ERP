@@ -102,7 +102,7 @@ function Detail({ b }: { b: UnitBonus }) {
                   {x.status !== "na" && Math.round(x.effectiveWeight) !== x.weight && <span className="block text-[10px] text-slate-400">cuenta {num(x.effectiveWeight, 1)}</span>}
                 </td>
                 <td className="pl-3">
-                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusUi[x.status].cls}`}>{statusUi[x.status].text}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${x.corrected ? "bg-yellow-100 text-yellow-800" : statusUi[x.status].cls}`}>{x.corrected ? "Corregido" : statusUi[x.status].text}</span>
                 </td>
                 <td className="text-right font-semibold tabular-nums">{x.status === "na" ? "—" : num(x.earned, 1)}</td>
               </tr>

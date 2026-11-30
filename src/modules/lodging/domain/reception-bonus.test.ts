@@ -271,7 +271,9 @@ describe("corrección de administración al orden administrativo", () => {
     const row = withFix.rows.find((x) => x.key === "order")!;
     expect(without.rows.find((x) => x.key === "order")!.status).toBe("miss");
     expect(row.status).toBe("met");
-    expect(row.note).toContain(correction);
+    expect(row.corrected).toBe(true);
+    expect(without.rows.find((x) => x.key === "order")!.corrected).toBe(false);
+    expect(row.earned).toBe(row.effectiveWeight);
     expect(row.criteria.some((c) => !c.ok)).toBe(true);
     expect(withFix.points).toBeGreaterThan(without.points);
   });

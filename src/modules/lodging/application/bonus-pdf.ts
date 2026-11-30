@@ -78,7 +78,13 @@ export async function buildBonusPdf(input: { monthLabel: string; provisional: bo
       textR(fmt(r.key, r.value), cols.value, 9);
       textR(r.key === "inspections" ? `<= ${r.goal} min` : r.goal === null ? "-" : fmt(r.key, r.goal), cols.goal, 9, R, MUTED);
       textR(String(r.weight), cols.weight, 9);
-      text(status[r.status], cols.result - 6, 9, B, r.status === "met" ? rgb(0.05, 0.5, 0.3) : r.status === "miss" ? rgb(0.75, 0.15, 0.15) : MUTED);
+      text(
+        r.corrected ? "Corregido" : status[r.status],
+        cols.result - 6,
+        9,
+        B,
+        r.corrected ? rgb(0.78, 0.55, 0.02) : r.status === "met" ? rgb(0.05, 0.5, 0.3) : r.status === "miss" ? rgb(0.75, 0.15, 0.15) : MUTED,
+      );
       textR(r.status === "na" ? "-" : num(r.earned, 1), cols.points, 9, B);
       y -= 12;
       if (r.note) {
