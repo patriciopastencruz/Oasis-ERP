@@ -48,7 +48,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   const { data: pendingCancellations } = ctx.permissions.has("lodging.reservations.cancel_approve")
     ? await supabase
         .from("lodging_reservation_cancellations")
-        .select("id,reason,requested_at,reservation_id,lodging_reservations(check_in,check_out,lodging_rooms(name),lodging_guests(full_name))")
+        .select("id,reason,requested_at,reservation_id,lodging_reservations!lodging_reservation_cancellations_reservation_id_fkey(check_in,check_out,lodging_rooms(name),lodging_guests(full_name))")
         .eq("business_unit_id", unit.id)
         .eq("status", "pending")
         .order("requested_at")

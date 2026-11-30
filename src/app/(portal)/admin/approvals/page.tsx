@@ -129,7 +129,7 @@ export default async function AdministrationApprovals({
         ? s
             .from("lodging_reservation_cancellations")
             .select(
-              "id,reason,requested_at,reservation_id,business_units(name),requester:profiles!lodging_reservation_cancellations_requested_by_fkey(first_name,last_name),lodging_reservations(check_in,check_out,lodging_rooms(name),lodging_guests(full_name))",
+              "id,reason,requested_at,reservation_id,business_units(name),requester:profiles!lodging_reservation_cancellations_requested_by_fkey(first_name,last_name),lodging_reservations!lodging_reservation_cancellations_reservation_id_fkey(check_in,check_out,lodging_rooms(name),lodging_guests(full_name))",
             )
             .eq("status", "pending")
             .order("requested_at", { ascending: true })
