@@ -52,9 +52,9 @@ function Detail({ b }: { b: UnitBonus }) {
           <p className="mt-1 text-xs text-slate-500">
             {num(r.points, 1)} de 100 puntos · bono máximo {clp(b.config.pool)}
             {r.blockedByMisses ? (
-              <span className="ml-1 font-semibold text-red-700">· {r.missedCount} indicadores sin cumplir: no hay bono de desempeño (con lo cumplido serían {clp(r.amountBeforeGate)})</span>
+              <span className="ml-1 font-semibold text-red-700">· {r.missedCount} indicadores sin cumplir: no hay bono de desempeño</span>
             ) : (
-              r.gateApplied && <span className="ml-1 font-semibold text-red-700">· orden administrativo sin cumplir (bono al 50%: antes {clp(r.amountBeforeGate)})</span>
+              r.gateApplied && <span className="ml-1 font-semibold text-red-700">· orden administrativo sin cumplir (bono al 50%)</span>
             )}
           </p>
         </div>
@@ -134,7 +134,7 @@ function SupportPanel({ s, month, canManage, candidates }: { s: SupportBonus; mo
             {num(r.points, 1)} de 100 puntos · bono máximo {clp(s.config.pool)}
             {r.blockedByMisses && (
               <span className="ml-1 font-semibold text-red-700">
-                · {r.missedCount} indicadores de recepción de Centro sin cumplir: no hay bono (con lo sumado serían {clp(r.amountBeforeBlock)})
+                · {r.missedCount} indicadores de recepción de Centro sin cumplir: no hay bono
               </span>
             )}
           </p>

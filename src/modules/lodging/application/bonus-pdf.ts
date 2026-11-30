@@ -61,7 +61,7 @@ export async function buildBonusPdf(input: { monthLabel: string; provisional: bo
     textR(clp(b.result.amount), W - M, 14, B);
     y -= 18;
     text(
-      `${num(b.result.points, 1)} de 100 puntos - bono maximo ${clp(b.config.pool)}${b.result.blockedByMisses ? ` - ${b.result.missedCount} indicadores sin cumplir: sin bono de desempeno (con lo cumplido serian ${clp(b.result.amountBeforeGate)})` : b.result.gateApplied ? ` - orden administrativo sin cumplir, bono al 50% (antes ${clp(b.result.amountBeforeGate)})` : ""}`,
+      `${num(b.result.points, 1)} de 100 puntos - bono maximo ${clp(b.config.pool)}${b.result.blockedByMisses ? ` - ${b.result.missedCount} indicadores sin cumplir: sin bono de desempeno` : b.result.gateApplied ? ` - orden administrativo sin cumplir, bono al 50%` : ""}`,
       M, 8.5, R, MUTED,
     );
     y -= 16;
@@ -114,7 +114,7 @@ export async function buildBonusPdf(input: { monthLabel: string; provisional: bo
     textR(clp(sp.result.amount), W - M, 14, B);
     y -= 18;
     text(
-      `${num(sp.result.points, 1)} de 100 puntos - bono maximo ${clp(sp.config.pool)}${sp.result.blockedByMisses ? ` - ${sp.result.missedCount} indicadores de recepcion de Centro sin cumplir: sin bono (con lo sumado serian ${clp(sp.result.amountBeforeBlock)})` : ""}`,
+      `${num(sp.result.points, 1)} de 100 puntos - bono maximo ${clp(sp.config.pool)}${sp.result.blockedByMisses ? ` - ${sp.result.missedCount} indicadores de recepcion de Centro sin cumplir: sin bono` : ""}`,
       M, 8.5, R, MUTED,
     );
     y -= 16;
