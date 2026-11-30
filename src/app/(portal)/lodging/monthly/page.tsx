@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
 import { PageHeader, Panel } from "@/components/ui/page";
 import { ConfirmButton } from "@/components/sales/confirm-button";
+import { CollapsibleGroup } from "@/components/lodging/collapsible-group";
 import { MonthlyLineForm } from "@/components/lodging/monthly-line-form";
 import { MonthlyPreparationView } from "@/components/lodging/monthly-preparation";
 import { MonthlyReconciliation } from "@/components/lodging/monthly-reconciliation";
@@ -326,7 +327,7 @@ function SectionRows({
         </tr>
       )}
       {section.groups.map((g) => (
-        <GroupRows key={g.id} group={g} income={income} month={month} editable={editable} />
+        <GroupRows key={g.id} group={g} income={income} month={month} editable={editable} isIncome={section.key === "income"} />
       ))}
     </>
   );
@@ -337,19 +338,16 @@ function GroupRows({
   income,
   month,
   editable,
+  isIncome,
 }: {
   group: ReturnType<typeof buildStatement>[number]["groups"][number];
   income: number;
   month: string;
   editable: boolean;
+  isIncome: boolean;
 }) {
-  return (
+  const rows = (
     <>
-      <tr className="border-t">
-        <td className="px-4 pt-2 text-xs font-bold text-slate-600">{group.name}</td>
-        <td className="pt-2 text-right text-xs font-bold tabular-nums text-slate-600">{clp(group.total)}</td>
-        <td colSpan={3} />
-      </tr>
       {group.items.map((item, i) => (
         <tr key={item.lineId ?? `${group.id}-${i}`}>
           <td className="py-1 pl-7 pr-2">
@@ -396,6 +394,24 @@ function GroupRows({
           </td>
         </tr>
       ))}
+    </>
+  );
+  // Los grupos de gastos con varias partidas se muestran contraídos; el «+» despliega el detalle.
+  if (group.items.length > 1 && !isIncome) {
+    return (
+      <CollapsibleGroup name={group.name} total={clp(group.total)} count={group.items.length}>
+        {rows}
+      </CollapsibleGroup>
+    );
+  }
+  return (
+    <>
+      <tr className="border-t">
+        <td className="px-4 pt-2 text-xs font-bold text-slate-600">{group.name}</td>
+        <td className="pt-2 text-right text-xs font-bold tabular-nums text-slate-600">{clp(group.total)}</td>
+        <td colSpan={3} />
+      </tr>
+      {rows}
     </>
   );
 }
