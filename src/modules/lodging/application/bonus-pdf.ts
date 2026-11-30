@@ -46,11 +46,6 @@ export async function buildBonusPdf(input: { monthLabel: string; provisional: bo
   y -= 26;
   text(`${input.monthLabel}${input.provisional ? " - resultado PROVISORIO (el mes aun no termina)" : ""}`, M, 10, R, MUTED);
   y -= 22;
-  const total = input.bonuses.reduce((s, b) => s + b.result.amount, 0);
-  const supportTotal = input.support?.result.amount ?? 0;
-  text(`Total a pagar: ${clp(total + supportTotal)}`, M, 13, B);
-  if (input.support) textR(`Recepcion ${clp(total)} - Apoyo ${clp(supportTotal)}`, W - M, 9, R, MUTED);
-  y -= 26;
 
   const cols = { value: 300, goal: 365, weight: 410, result: 425, points: W - M };
   for (const b of input.bonuses) {
