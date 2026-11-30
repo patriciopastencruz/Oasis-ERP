@@ -137,9 +137,11 @@ export async function saveSupportResultAction(form: FormData) {
       support_user_id: support.config.userId,
       pool_amount: support.config.pool,
       points: Math.round(support.result.points * 100) / 100,
-      amount: support.result.amount,
+      amount: support.payable,
       detail: {
         person: support.personName,
+        bonusByPoints: support.result.amount,
+        extras: support.extras,
         rows: support.result.rows,
         hostales: support.hostales,
         closings: support.closings,

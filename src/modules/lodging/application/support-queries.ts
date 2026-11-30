@@ -47,7 +47,7 @@ export async function loadSupportBonus(supabase: Supabase, bonuses: UnitBonus[],
   const start = first.monthStart;
   const reference = first.reference;
 
-  const [configRes, savedRes, personRes] = await Promise.all([
+  const [configRes, savedRes, personRes, extrasRes] = await Promise.all([
     supabase.from("lodging_support_bonus_config").select("pool_amount,support_user_id,goals").limit(1).maybeSingle(),
     supabase
       .from("lodging_support_bonus_results")
@@ -56,8 +56,23 @@ export async function loadSupportBonus(supabase: Supabase, bonuses: UnitBonus[],
       .limit(1)
       .maybeSingle(),
     supabase.rpc("lodging_support_person"),
+    // Montos adicionales de administración del mes (premio al esfuerzo), visibles en el reporte.
+    supabase
+      .from("lodging_bonus_adjustments")
+      .select("id,person_name,amount,reason")
+      .eq("month", start)
+      .eq("kind", "extra_award")
+      .is("voided_at", null)
+      .order("created_at"),
   ]);
   if (configRes.error) throw configRes.error;
+  const extras = (extrasRes.error ? [] : (extrasRes.data ?? [])).map((e) => ({
+    id: e.id as string,
+    personName: (e.person_name as string | null) ?? null,
+    amount: Number(e.amount),
+    reason: e.reason as string,
+  }));
+  const extraTotal = extras.reduce((sum, e) => sum + e.amount, 0);
 
   const c = configRes.data;
   const config: SupportConfig = c
@@ -165,6 +180,10 @@ export async function loadSupportBonus(supabase: Supabase, bonuses: UnitBonus[],
     closings,
     payments,
     result,
+    extras,
+    extraTotal,
+    /** Lo que se paga a la persona de apoyo: el bono por puntos más los montos adicionales. */
+    payable: result.amount + extraTotal,
     saved,
     reservationsError,
   };

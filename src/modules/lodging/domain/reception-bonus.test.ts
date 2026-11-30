@@ -260,3 +260,31 @@ describe("isWeekendDay", () => {
     expect(isWeekendDay("2026-10-19")).toBe(false); // lunes
   });
 });
+
+
+describe("corrección de administración al orden administrativo", () => {
+  const correction = "El cierre del fin de semana depende de la recepción de turno.";
+  it("da por cumplido el orden, lo explica en la nota y conserva los criterios reales", () => {
+    const late = { ...base.order, closings: { due: 20, onTime: 19, lateDays: [28] } };
+    const without = computeBonus({ ...base, order: late });
+    const withFix = computeBonus({ ...base, order: late, orderCorrection: correction });
+    const row = withFix.rows.find((x) => x.key === "order")!;
+    expect(without.rows.find((x) => x.key === "order")!.status).toBe("miss");
+    expect(row.status).toBe("met");
+    expect(row.note).toContain(correction);
+    expect(row.criteria.some((c) => !c.ok)).toBe(true);
+    expect(withFix.points).toBeGreaterThan(without.points);
+  });
+  it("con la corrección no se aplica la rebaja al 50% aunque fallen los dos criterios", () => {
+    const bad = { closings: { due: 20, onTime: 10, lateDays: [1, 2] }, balances: { count: 1, total: 30000 } };
+    expect(computeBonus({ ...base, order: bad }).gateApplied).toBe(true);
+    const fixed = computeBonus({ ...base, order: bad, orderCorrection: correction });
+    expect(fixed.gateApplied).toBe(false);
+    expect(fixed.amount).toBe(fixed.amountBeforeGate);
+  });
+  it("sin motivo o con texto vacío no cambia nada", () => {
+    const late = { ...base.order, closings: { due: 20, onTime: 19, lateDays: [28] } };
+    expect(computeBonus({ ...base, order: late, orderCorrection: "  " }).rows.find((x) => x.key === "order")!.status).toBe("miss");
+    expect(computeBonus({ ...base, order: late, orderCorrection: null }).points).toBe(computeBonus({ ...base, order: late }).points);
+  });
+});

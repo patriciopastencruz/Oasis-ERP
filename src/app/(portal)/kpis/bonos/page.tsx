@@ -129,9 +129,10 @@ function SupportPanel({ s, month, canManage, candidates }: { s: SupportBonus; mo
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-wide text-[#0b4f9c]">Bono de apoyo transversal{s.personName ? ` · ${s.personName}` : ""}</p>
-          <p className="mt-1 text-3xl font-bold leading-none">{clp(r.amount)}</p>
+          <p className="mt-1 text-3xl font-bold leading-none">{clp(s.payable)}</p>
           <p className="mt-1 text-xs text-slate-500">
             {num(r.points, 1)} de 100 puntos · bono máximo {clp(s.config.pool)}
+            {s.extraTotal > 0 && <span className="ml-1">· bono por puntos {clp(r.amount)} + {s.extras.map((e) => `${e.reason.toLowerCase().startsWith("premio") ? "" : "adicional: "}${clp(e.amount)}`).join(" + ")}</span>}
             {r.blockedByMisses && (
               <span className="ml-1 font-semibold text-red-700">
                 · {r.missedCount} indicadores de recepción de Centro sin cumplir: no hay bono
@@ -142,10 +143,15 @@ function SupportPanel({ s, month, canManage, candidates }: { s: SupportBonus; mo
         {s.saved && (
           <p className="max-w-xs rounded-lg bg-slate-50 p-2 text-[11px] text-slate-600">
             Resultado guardado el {new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", dateStyle: "short", timeStyle: "short" }).format(new Date(s.saved.savedAt))}: <b>{clp(s.saved.amount)}</b>
-            {s.saved.amount !== r.amount && <span className="text-amber-700"> · con los datos de hoy daría {clp(r.amount)}</span>}
+            {s.saved.amount !== s.payable && <span className="text-amber-700"> · con los datos de hoy daría {clp(s.payable)}</span>}
           </p>
         )}
       </div>
+      {s.extras.map((e) => (
+        <p key={e.id} className="mt-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-900">
+          <b>{e.reason}{e.personName ? ` · ${e.personName}` : ""}: {clp(e.amount)}</b> (adicional del administrador, se suma al bono por puntos).
+        </p>
+      ))}
       {!s.config.configured && <p className="mt-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">Falta configurar el monto del bono de apoyo.</p>}
       {s.config.configured && !s.config.userId && <p className="mt-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">Falta indicar la persona de apoyo: sin ella no se cuentan reservas.</p>}
       {s.reservationsError && <p className="mt-3 rounded-lg bg-red-50 p-2 text-xs text-red-700">No se pudieron leer las reservas; las de su horario aparecen en 0.</p>}

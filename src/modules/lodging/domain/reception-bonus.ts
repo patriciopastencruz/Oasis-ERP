@@ -65,6 +65,8 @@ export type BonusInput = {
     /** Estadías ya terminadas con saldo por cobrar (sin contar las de empresa a crédito). */
     balances: { count: number; total: number } | null;
   };
+  /** Corrección de administración: motivo por el que el orden administrativo se da por cumplido este mes. */
+  orderCorrection?: string | null;
 };
 
 export type BonusCriterion = { label: string; ok: boolean; text: string };
@@ -217,6 +219,8 @@ export function computeBonus(input: BonusInput) {
         });
       }
       if (!criteria.length) return { na: "Sin datos de orden" };
+      const correction = input.orderCorrection?.trim();
+      if (correction) return { factor: 1, criteria, note: `Corrección de administración: se considera cumplido. ${correction}` };
       return { factor: criteria.every((c) => c.ok) ? 1 : 0, criteria };
     }),
   ];
@@ -229,7 +233,7 @@ export function computeBonus(input: BonusInput) {
   }
   const points = rows.reduce((sum, x) => sum + x.earned, 0);
   const orderRow = rows.find((x) => x.key === "order")!;
-  const gateApplied = orderRow.criteria.length > 0 && orderRow.criteria.every((c) => !c.ok);
+  const gateApplied = !input.orderCorrection?.trim() && orderRow.criteria.length > 0 && orderRow.criteria.every((c) => !c.ok);
   const amountBeforeGate = Math.round((input.pool * points) / 100);
   // Indicadores sin cumplir: los que no suman nada. La encuesta con la mitad de sus puntos no cuenta como incumplida,
   // y los no evaluados (sin meta o sin datos) tampoco.

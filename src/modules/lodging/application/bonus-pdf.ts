@@ -48,7 +48,7 @@ export async function buildBonusPdf(input: { monthLabel: string; provisional: bo
   y -= 22;
   // Sin el total general arriba: el PDF se entrega a recepción, que ve solo el monto de su hostal.
   const total = input.bonuses.reduce((s, b) => s + b.result.amount, 0);
-  const supportTotal = input.support?.result.amount ?? 0;
+  const supportTotal = input.support?.payable ?? 0;
   if (input.support) textR(`Recepcion ${clp(total)} - Apoyo ${clp(supportTotal)}`, W - M, 9, R, MUTED);
   y -= 26;
 
@@ -82,8 +82,24 @@ export async function buildBonusPdf(input: { monthLabel: string; provisional: bo
       textR(r.status === "na" ? "-" : num(r.earned, 1), cols.points, 9, B);
       y -= 12;
       if (r.note) {
-        text(r.note, M + 8, 7.5, R, MUTED);
-        y -= 10;
+        // Las notas largas (por ejemplo, la corrección de administración) se parten en varias líneas.
+        const words = safe(r.note).split(" ");
+        let line = "";
+        const flush = () => {
+          if (!line) return;
+          need(12);
+          text(line, M + 8, 7.5, R, MUTED);
+          y -= 10;
+          line = "";
+        };
+        for (const w of words) {
+          const next = line ? `${line} ${w}` : w;
+          if (R.widthOfTextAtSize(next, 7.5) > W - 2 * M - 16) {
+            flush();
+            line = w;
+          } else line = next;
+        }
+        flush();
       }
       for (const c of r.criteria) {
         need(12);
@@ -111,7 +127,7 @@ export async function buildBonusPdf(input: { monthLabel: string; provisional: bo
     rule();
     y -= 10;
     text(`Bono de apoyo transversal${sp.personName ? ` - ${sp.personName}` : ""}`, M, 12, B, BLUE);
-    textR(clp(sp.result.amount), W - M, 14, B);
+    textR(clp(sp.payable), W - M, 14, B);
     y -= 18;
     text(
       `${num(sp.result.points, 1)} de 100 puntos - bono maximo ${clp(sp.config.pool)}${sp.result.blockedByMisses ? ` - ${sp.result.missedCount} indicadores de recepcion de Centro sin cumplir: sin bono` : ""}`,
@@ -129,6 +145,16 @@ export async function buildBonusPdf(input: { monthLabel: string; provisional: bo
       textR(num(r.earned, 1), cols.points, 9, B);
       y -= 12;
       text(r.text, M + 8, 7.5, R, MUTED);
+      y -= 10;
+    }
+    for (const e of sp.extras) {
+      need(26);
+      text(`${e.reason}${e.personName ? ` - ${e.personName}` : ""} (adicional del administrador)`, M, 9, R);
+      textR(clp(e.amount), cols.points, 9, B);
+      y -= 12;
+    }
+    if (sp.extras.length) {
+      text(`Bono por puntos ${clp(sp.result.amount)} + adicionales ${clp(sp.extraTotal)} = ${clp(sp.payable)}`, M + 8, 7.5, R, MUTED);
       y -= 10;
     }
     y -= 4;

@@ -63,7 +63,7 @@ async function loadUnit(supabase: Supabase, unit: Unit, month: string, start: st
   const h = report.hostels[0];
   const lastDue = reference < addDays(workingDay, -1) ? reference : addDays(workingDay, -1);
 
-  const [configRes, savedRes, closingsRes, surveysRes, bookingRes] = await Promise.all([
+  const [configRes, savedRes, closingsRes, surveysRes, bookingRes, adjustmentsRes] = await Promise.all([
     supabase
       .from("lodging_bonus_config")
       .select("pool_amount,weights,survey_goal,survey_min_responses,inspection_max_wait_minutes")
@@ -98,8 +98,18 @@ async function loadUnit(supabase: Supabase, unit: Unit, month: string, start: st
       .order("recorded_on", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    // Correcciones de administración del mes (orden administrativo dado por cumplido), visibles en el reporte.
+    supabase
+      .from("lodging_bonus_adjustments")
+      .select("reason")
+      .eq("business_unit_id", unit.id)
+      .eq("month", start)
+      .eq("kind", "order_met")
+      .is("voided_at", null)
+      .maybeSingle(),
   ]);
-  for (const r of [configRes, closingsRes, surveysRes, bookingRes]) if (r.error) throw r.error;
+  for (const r of [configRes, closingsRes, surveysRes, bookingRes, adjustmentsRes]) if (r.error) throw r.error;
+  const orderCorrection = (adjustmentsRes.data?.reason as string | undefined) ?? null;
 
   const c = configRes.data;
   const config: BonusConfig = c
@@ -190,6 +200,7 @@ async function loadUnit(supabase: Supabase, unit: Unit, month: string, start: st
         closings: dueDays > 0 ? { due: dueDays, onTime: onTimeClosings, lateDays } : null,
         balances: { count: unpaid.length, total: unpaidTotal },
       },
+      orderCorrection,
     };
     return { input, result: computeBonus(input), counts: { dueDays, surveyResponses: surveys.length } };
   };
@@ -212,6 +223,7 @@ async function loadUnit(supabase: Supabase, unit: Unit, month: string, start: st
     provisional,
     config,
     input,
+    orderCorrection,
     bookingRecordedOn: bookingReading?.recordedOn ?? null,
     result,
     saved,
