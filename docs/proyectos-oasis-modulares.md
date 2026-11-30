@@ -105,3 +105,17 @@ supabase db dump --linked -s public | grep -A5 "create table public.om_projects"
 No implementado a propósito (alcance explícito de este MVP): carta Gantt, calendario, tareas/subtareas, etapas detalladas de fabricación, dependencias, presupuesto vs. gasto, horas trabajadas, remuneraciones, consumo automático de inventario, órdenes de compra, alertas automáticas, paneles avanzados, IA para proyectos.
 
 Seguimiento manual pendiente: probar el flujo completo end-to-end en la app desplegada (conversión, gastos, cierre) con un usuario real de Oasis Modulares — la migración ya está aplicada en producción, pero el código de la app (este PR) todavía no se ha desplegado ni fusionado a `main`.
+
+## Cierre mensual (`/sales/closing`)
+
+Migración `20261130182721_om_monthly_closing.sql`. Los proyectos duran semanas y cruzan de mes, así que el resultado se reconoce **por proyecto entregado**:
+
+- Un proyecto finalizado entra completo (venta neta `net_income` y todo su costo neto) al mes de su `actual_end_date`.
+- Lo gastado en proyectos abiertos al último día del mes es **obra en curso**: se informa, no toca el resultado.
+- Un proyecto cancelado lleva su costo al mes de `cancelled_at` (hora de Santiago).
+- **Gastos generales** (`om_general_expenses`): lo que no es de un proyecto (sueldos fijos, arriendo, vehículos…). Van al mes de su fecha; solo la factura lleva IVA (19% calculado en servidor).
+- **Cobros a clientes** (`om_project_collections`): caja con IVA. No cambian el resultado; alimentan flujo neto y "por cobrar" (total con IVA del proyecto menos lo cobrado; en proyectos manuales sin total se estima neto × 1,19).
+
+`om_monthly_summary(unidad, mes)` calcula en vivo; `om_monthly_close` guarda una foto (`snapshot`) solo cuando el mes terminó, y desde ahí el mes no acepta gastos generales ni cobros. `om_monthly_reopen` exige motivo y que no haya meses posteriores cerrados; no se puede cerrar un mes si uno anterior quedó reabierto. Si un proyecto ya reconocido en un mes cerrado se reabre y se vuelve a entregar, el mes nuevo reconoce solo la diferencia (marcado "Ajuste de un mes ya cerrado").
+
+Permisos: `sales.closing.view`, `sales.closing.manage` (gastos generales y cobros), `sales.closing.close` (cerrar/reabrir). Todas las escrituras pasan por funciones `security definer` que verifican permiso y unidad; las tablas solo tienen `select` para `authenticated`. Prueba SQL: `supabase/tests/verify_om_monthly_closing.sql`.

@@ -18,6 +18,7 @@ import {
   History,
   BarChart3,
   Building2,
+  CalendarCheck,
   CalendarDays,
   BedDouble,
   LogIn,
@@ -382,6 +383,12 @@ const operationNav = [
     label: "Nuevo proyecto",
     icon: FolderKanban,
     permission: "sales.projects.create",
+  },
+  {
+    href: "/sales/closing",
+    label: "Cierre mensual",
+    icon: CalendarCheck,
+    permission: "sales.closing.view",
   },
 ];
 
