@@ -1,3 +1,4 @@
+import { loadSharedReceiptTotals, receiptHashes } from "@/modules/lodging/application/receipt-share";
 import { NextRequest } from "next/server";
 import ExcelJS from "exceljs";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -53,7 +54,7 @@ export async function GET(req: NextRequest) {
     return Response.json({ error: "No fue posible exportar" }, { status: 500 });
   }
 
-  const all = mapHistoryReservations(data ?? []);
+  const all = mapHistoryReservations(data ?? [], await loadSharedReceiptTotals(s, unit.id, receiptHashes(data ?? [])));
   const rows = reviewOnly ? all.filter((r) => r.auditStatus !== "ok") : all;
 
   const wb = new ExcelJS.Workbook();

@@ -1,3 +1,4 @@
+import { loadSharedReceiptTotals, receiptHashes } from "@/modules/lodging/application/receipt-share";
 import Link from "next/link";
 import { after } from "next/server";
 import {
@@ -138,7 +139,8 @@ export default async function ReservationHistoryPage({
   if (duplicateRows?.error)
     console.error("No fue posible buscar comprobantes repetidos", { code: duplicateRows.error.code, unit: unit.code, month });
   const duplicatesByReservation = groupDuplicatesByReservation(duplicateRows?.data);
-  const reservations = mapHistoryReservations(data ?? []).map((reservation) => {
+  const sharedTotals = await loadSharedReceiptTotals(supabase, unit.id, receiptHashes(data ?? []));
+  const reservations = mapHistoryReservations(data ?? [], sharedTotals).map((reservation) => {
     const duplicates = duplicatesByReservation.get(reservation.id) ?? [];
     return {
       ...reservation,
@@ -499,6 +501,8 @@ export default async function ReservationHistoryPage({
                             >
                               {reservation.receiptReview.issue.receiptCount > 1 &&
                                 `Suma de ${reservation.receiptReview.issue.receiptCount} comprobantes · `}
+                              {reservation.receiptReview.issue.sharedTotal !== null &&
+                                `Comprobante compartido: los pagos que lo usan suman ${clp.format(reservation.receiptReview.issue.sharedTotal)} · `}
                               Pago{" "}
                               {clp.format(
                                 reservation.receiptReview.issue.paymentAmount,

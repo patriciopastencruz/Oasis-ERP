@@ -1,3 +1,4 @@
+import { loadSharedReceiptTotals, receiptHashes } from "@/modules/lodging/application/receipt-share";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader, Panel } from "@/components/ui/page";
@@ -21,6 +22,7 @@ import {
   openPaymentReceiptAction,
   removePaymentReceiptAction,
   voidPaymentAction,
+  changePaymentMethodAction,
   updateImportedReservationInfoAction,
   removeImportedReservationAction,
   updateReservationDatesAction,
@@ -115,7 +117,12 @@ export default async function Page({
       })
     : null;
   const duplicates = groupDuplicatesByReservation(duplicateResult?.data).get(id) ?? [];
-  const aiReview = summarizeReceiptReviews((payments ?? []) as unknown as ReceiptPaymentRow[]);
+  const sharedTotals = await loadSharedReceiptTotals(
+    supabase,
+    r.business_unit_id,
+    receiptHashes([{ lodging_reservation_payments: payments ?? [] }]),
+  );
+  const aiReview = summarizeReceiptReviews((payments ?? []) as unknown as ReceiptPaymentRow[], sharedTotals);
   // Sin circuito de aseo e inspección en el hostal, el check-in no espera la inspección.
   const needsInspection = housekeepingEnabled !== false;
   type Person =
@@ -859,6 +866,53 @@ export default async function Page({
                     Adjuntar
                   </button>
                 </form>
+                )}
+                {ctx.permissions.has("lodging.payments.manage") && p.status === "confirmed" && (
+                  <details className="relative">
+                    <summary className="cursor-pointer list-none rounded-lg border px-2 py-1 text-xs font-semibold text-[#0b4f9c]">
+                      Cambiar medio
+                    </summary>
+                    <form
+                      action={changePaymentMethodAction}
+                      className="absolute right-0 z-20 mt-1 w-64 space-y-2 rounded-xl border bg-white p-3 shadow-lg"
+                    >
+                      <input type="hidden" name="payment_id" value={p.id} />
+                      <input type="hidden" name="reservation_id" value={id} />
+                      <label className="block text-xs font-semibold text-slate-600">
+                        Medio correcto
+                        <select name="payment_method" defaultValue="" required className="mt-1 w-full rounded-lg border px-2 py-1 text-sm font-normal">
+                          <option value="" disabled>Elige…</option>
+                          {[
+                            ["transfer", "Transferencia"],
+                            ["cash", "Efectivo"],
+                            ["card", "Tarjeta"],
+                            ["booking", "Booking"],
+                            ["airbnb", "Airbnb"],
+                            ["company", "Empresa"],
+                            ["other", "Otro"],
+                          ]
+                            .filter(([value]) => value !== p.payment_method)
+                            .map(([value, label]) => (
+                              <option key={value} value={value}>{label}</option>
+                            ))}
+                        </select>
+                      </label>
+                      <input
+                        name="reason"
+                        required
+                        minLength={3}
+                        maxLength={300}
+                        placeholder="Motivo (ej.: el voucher es de tarjeta)"
+                        className="w-full rounded-lg border px-2 py-1 text-sm"
+                      />
+                      <button className="w-full rounded-lg bg-[#0b4f9c] px-2 py-1.5 text-xs font-semibold text-white">
+                        Guardar cambio
+                      </button>
+                      <p className="text-[11px] leading-snug text-slate-500">
+                        Se conserva el pago y su comprobante; queda registrado quién lo cambió. Si el cierre de ese día ya se emitió, solo administración puede hacerlo.
+                      </p>
+                    </form>
+                  </details>
                 )}
                 {ctx.permissions.has("lodging.payments.void") &&
                   p.status === "confirmed" && (

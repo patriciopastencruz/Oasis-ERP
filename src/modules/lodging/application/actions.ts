@@ -543,6 +543,43 @@ export async function voidPaymentAction(form: FormData) {
   );
 }
 
+/** Mensajes de la función de base de datos que cambia el medio de un pago ya registrado. */
+function paymentMethodChangeError(error: { code?: string; message: string }) {
+  if (error.code === "P0001") {
+    if (/cierre de ese dia ya fue emitido/i.test(error.message))
+      return "El cierre de ese día ya fue emitido: pide a administración que haga el cambio.";
+    if (/cierre mensual/i.test(error.message)) return "El cierre mensual de ese mes ya está cerrado.";
+    if (/ya tiene ese medio/i.test(error.message)) return "El pago ya tiene ese medio.";
+    if (/pago confirmado/i.test(error.message)) return "Solo se cambia el medio de un pago confirmado.";
+    if (/sin autorizacion/i.test(error.message)) return "No tienes permiso para cambiar el medio de pago.";
+  }
+  return "No fue posible cambiar el medio de pago.";
+}
+
+export async function changePaymentMethodAction(form: FormData) {
+  await requirePermission("lodging.payments.manage");
+  const parsed = z
+    .object({
+      payment_id: uuid,
+      reservation_id: uuid,
+      payment_method: z.enum(["transfer", "cash", "card", "booking", "airbnb", "company", "other"]),
+      reason: text.min(3, "Indica el motivo del cambio.").max(300),
+    })
+    .safeParse(Object.fromEntries(form));
+  const back = `/lodging/reservations/${form.get("reservation_id")}`;
+  if (!parsed.success) go(back, "error", parsed.error.issues[0].message);
+  const s = await createSupabaseServerClient();
+  const { error } = await s.rpc("lodging_change_payment_method", {
+    target_payment: parsed.data.payment_id,
+    new_method: parsed.data.payment_method,
+    change_reason: parsed.data.reason,
+  });
+  if (error) go(back, "error", paymentMethodChangeError(error));
+  revalidatePath("/lodging");
+  revalidatePath(back);
+  go(back, "success", "Medio de pago cambiado correctamente.");
+}
+
 export async function updateImportedReservationInfoAction(form: FormData) {
   await requirePermission("lodging.reservations.manage");
   const reservationId = uuid.parse(form.get("reservation_id"));

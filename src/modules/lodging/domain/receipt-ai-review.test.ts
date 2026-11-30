@@ -187,4 +187,51 @@ describe("revisión IA de comprobantes", () => {
     expect(summarizeReceiptReviews(payments).status).toBe("missing");
     expect(summarizeReceiptReviews(payments.filter((p) => p.amount !== 70_000)).status).toBe("matched");
   });
+
+  describe("comprobante compartido por varios pagos", () => {
+    const receipt = (id: string, amount: number, sha: string | null) => ({
+      id,
+      deleted_at: null,
+      ai_review_status: "mismatch" as const,
+      ai_detected_amount: amount,
+      ai_confidence: 0.95,
+      ai_notes: null,
+      file_sha256: sha,
+    });
+    const payment = (amount: number, rc: ReturnType<typeof receipt>): ReceiptPaymentRow => ({
+      amount,
+      type: "total",
+      status: "confirmed",
+      payment_method: "card",
+      lodging_payment_receipts: [rc],
+    });
+
+    it("da por buenos los pagos que, juntos, suman lo que dice el comprobante", () => {
+      const result = summarizeReceiptReviews([
+        payment(30_000, receipt("a", 60_000, "x")),
+        payment(30_000, receipt("b", 60_000, "x")),
+      ]);
+      expect(result.status).toBe("matched");
+    });
+
+    it("suma también los pagos de otras reservas que usan el mismo archivo", () => {
+      const only = [payment(30_000, receipt("a", 60_000, "x"))];
+      expect(summarizeReceiptReviews(only).status).toBe("mismatch");
+      expect(summarizeReceiptReviews(only, { x: 60_000 }).status).toBe("matched");
+    });
+
+    it("marca no coincide cuando los pagos que lo usan no suman el comprobante", () => {
+      const result = summarizeReceiptReviews([
+        payment(29_750, receipt("a", 9_500, "x")),
+        payment(29_750, receipt("b", 9_500, "x")),
+      ]);
+      expect(result.status).toBe("mismatch");
+      expect(result.issue?.sharedTotal).toBe(59_500);
+    });
+
+    it("sin huella o con un solo pago valida como siempre", () => {
+      expect(summarizeReceiptReviews([payment(30_000, receipt("a", 30_000, null))]).status).toBe("matched");
+      expect(summarizeReceiptReviews([payment(30_000, receipt("a", 60_000, "x"))], { x: 30_000 }).status).toBe("mismatch");
+    });
+  });
 });
