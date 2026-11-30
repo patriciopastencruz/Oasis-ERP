@@ -219,6 +219,14 @@ describe("gastos declarados en el estado de resultados", () => {
       ["Bolsas de basura", 10_000, "gastos"],
     ]);
   });
+  it("los gastos declarados figuran como pagados y los de cierres diarios no tienen estado", () => {
+    const declaredSt = buildStatement(summary({ expenses_source: "declared", declared_expenses: declared }));
+    const declaredItems = declaredSt.flatMap((s) => s.groups.flatMap((g) => g.items)).filter((i) => i.source === "gastos");
+    expect(declaredItems.length).toBeGreaterThan(0);
+    expect(declaredItems.every((i) => i.status === "pagado")).toBe(true);
+    const dailySt = buildStatement(summary({ expenses_source: "daily", declared_expenses: [] }));
+    expect(dailySt.flatMap((s) => s.groups.flatMap((g) => g.items)).filter((i) => i.source === "diario").every((i) => i.status === undefined)).toBe(true);
+  });
   it("sin gastos declarados siguen contando los de cierres diarios", () => {
     const st = buildStatement(summary({ expenses_source: "daily", declared_expenses: [] }));
     expect(st.find((s) => s.key === "variable")!.groups[1].items[0]).toMatchObject({ source: "diario", amount: 30_000 });

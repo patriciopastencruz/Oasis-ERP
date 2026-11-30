@@ -150,6 +150,8 @@ export function buildStatement(summary: MonthlySummary): StatementSection[] {
           label: it.supplier ? `${it.description} · ${it.supplier}` : it.description,
           amount: Number(it.amount),
           source: declared ? "gastos" : "diario",
+          // Un gasto declarado en el módulo Gastos ya se pagó al declararlo.
+          ...(declared ? { status: "pagado" as const } : {}),
         });
       }
       continue;
@@ -159,6 +161,7 @@ export function buildStatement(summary: MonthlySummary): StatementSection[] {
       label: declared ? `Gastos declarados (${d.lines})` : `Gastos de cierres diarios (${d.lines})`,
       amount: Number(d.amount),
       source: declared ? "gastos" : "diario",
+      ...(declared ? { status: "pagado" as const } : {}),
     });
   }
   for (const l of summary.lines) {

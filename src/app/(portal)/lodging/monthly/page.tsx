@@ -361,7 +361,7 @@ function GroupRows({
           <td className="pl-3 text-right text-xs text-slate-400">{income ? pct((item.amount / income) * 100) : ""}</td>
           <td className="pl-3 text-right text-xs">
             {item.status &&
-              (editable ? (
+              (editable && item.lineId ? (
                 <form action={toggleLineStatusAction} className="inline">
                   <input type="hidden" name="month" value={month} />
                   <input type="hidden" name="line_id" value={item.lineId} />
