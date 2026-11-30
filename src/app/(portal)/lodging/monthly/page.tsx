@@ -396,7 +396,7 @@ function GroupRows({
       ))}
     </>
   );
-  // Los grupos de gastos con varias partidas se muestran contraídos; el «+» despliega el detalle.
+  // Los grupos de gastos con varias partidas se pueden contraer (abiertos por defecto).
   if (group.items.length > 1 && !isIncome) {
     return (
       <CollapsibleGroup name={group.name} total={clp(group.total)} count={group.items.length}>

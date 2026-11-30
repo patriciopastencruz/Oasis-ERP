@@ -2,9 +2,9 @@
 
 import { useState, type ReactNode } from "react";
 
-/** Fila de categoría del estado de resultados: con «+» se despliega el detalle (las filas hijas). */
+/** Fila de categoría del estado de resultados: abierta por defecto; el «−» la contrae y el «+» vuelve a mostrar el detalle (las filas hijas). */
 export function CollapsibleGroup({ name, total, count, children }: { name: string; total: string; count: number; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   return (
     <>
       <tr className="border-t">
