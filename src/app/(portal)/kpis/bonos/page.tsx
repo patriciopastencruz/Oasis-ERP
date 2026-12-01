@@ -14,13 +14,13 @@ import {
 } from "@/modules/lodging/application/bonus-actions";
 import { loadSupportBonus, type SupportBonus } from "@/modules/lodging/application/support-queries";
 import { clp, santiagoToday } from "@/modules/lodging/domain/daily-closing";
-import { BONUS_INDICATORS, MAX_MISSED_INDICATORS, type BonusKey, type BonusStatus } from "@/modules/lodging/domain/reception-bonus";
+import { BONUS_INDICATORS, MAX_MISSED_INDICATORS, type BonusStatus } from "@/modules/lodging/domain/reception-bonus";
 import { parseHistoryMonth, shiftMonth } from "@/modules/lodging/domain/history-report";
 
 export const dynamic = "force-dynamic";
 
 const num = (v: number, d = 1) => v.toLocaleString("es-CL", { minimumFractionDigits: d, maximumFractionDigits: d });
-function fmt(key: BonusKey, v: number | null) {
+function fmt(key: string, v: number | null) {
   if (v === null) return "—";
   if (key === "adr") return clp(v);
   if (key === "inspections") return `${Math.round(v)} min`;
@@ -113,8 +113,13 @@ function Detail({ b }: { b: UnitBonus }) {
 
       <p className="mt-3 text-xs text-slate-600">
         <b>Encuesta QR:</b> la mitad de sus puntos por reunir el mínimo de evaluaciones del mes y la otra mitad por llegar al promedio meta (el promedio solo cuenta con el mínimo reunido). <b>Cumple o no cumple, sin término medio:</b> la ocupación, la venta promedio y el puntaje de Booking deben alcanzar la meta del hostal; el aseo exige que todos los aseos terminados del mes se inspeccionen y que la inspección ocurra, en promedio, dentro de{" "}
-        {b.config.inspectionMaxWait} minutos de terminado el aseo. El orden administrativo exige cierres diarios emitidos antes de las 06:00 del día siguiente (da lo mismo si los emite la recepcionista o la persona de apoyo) y ninguna estadía terminada con saldo por cobrar
+        {b.config.inspectionMaxWait} minutos de terminado el aseo. El orden administrativo exige cierres diarios, todos los días incluidos sábados y domingos, emitidos hasta las {String(b.config.closingDeadlineHour).padStart(2, "0")}:00 del día siguiente (da lo mismo si los emite la recepcionista o la persona de apoyo) y ninguna estadía terminada con saldo por cobrar
         (no cuentan las de empresa a crédito); deben cumplirse los dos criterios y, si no se cumple ninguno, además el bono completo se reduce a la mitad.{" "}
+        {b.config.improvementsWeight > 0 && (
+          <>
+            <b>Implementación de mejoras (opcional, {b.config.improvementsWeight} puntos):</b> decoración o mejora de la experiencia del huésped; administración la aprueba con un informe con fotos, antes y después, explicación de lo que mejoró y costo de inversión. Si no hay informe aprobado no suma ni cuenta como incumplida.{" "}
+          </>
+        )}
         <b>Condición mínima:</b> si {MAX_MISSED_INDICATORS} o más indicadores no se cumplen, no hay bono de desempeño ese mes (la encuesta con la mitad de sus puntos no cuenta como incumplida; los indicadores no evaluados tampoco).
       </p>
     </Panel>
@@ -183,7 +188,7 @@ function SupportPanel({ s, month, canManage, candidates }: { s: SupportBonus; mo
       </div>
       <p className="mt-3 text-xs text-slate-600">
         <b>Cómo se calcula:</b> su horario es de lunes a viernes de 19:00 a 24:00 y sábado y domingo de 09:00 a 19:00, y solo cuenta lo que registra dentro de él. 15 puntos son el resultado de recepción de Hostal Oasis Centro medido solo con sus sábados y domingos (lo que gana su recepción sobre el máximo posible, con los mismos 6 indicadores) y 85 puntos salen de su propia gestión, todos en forma proporcional
-        (puntos = peso × cumplimiento, con tope en la meta): <b>reservas que crea en su horario</b> (con precio y activas): 65 puntos, repartidos en Centro 24, Uruguay 24 y Cobija 17; <b>cierres de los hostales que hace ella en su horario, con tolerancia hasta la 01:00 de la madrugada</b> (uno por hostal por día laborable, aunque la recepcionista ya lo haya emitido; si lo corrige y lo reemite, queda hecho por ella): 5 por la cantidad de cierres hechos y 5 por los que salen antes de las 06:00 del día siguiente; <b>pagos por transferencia o tarjeta que registra en su horario</b>: 5 por los que tienen comprobante y 5 por los comprobantes que la revisión no marca con diferencia.
+        (puntos = peso × cumplimiento, con tope en la meta): <b>reservas que crea en su horario</b> (con precio y activas): 65 puntos, repartidos en Centro 24, Uruguay 24 y Cobija 17; <b>cierres de los hostales que hace ella en su horario, con tolerancia hasta la 01:00 de la madrugada</b> (uno por hostal por día laborable, aunque la recepcionista ya lo haya emitido; si lo corrige y lo reemite, queda hecho por ella): 5 por la cantidad de cierres hechos y 5 por los que salen hasta las {String(s.closings?.deadlineHour ?? 6).padStart(2, "0")}:00 del día siguiente; <b>pagos por transferencia o tarjeta que registra en su horario</b>: 5 por los que tienen comprobante y 5 por los comprobantes que la revisión no marca con diferencia.
         Las metas de reservas por mes son Centro {goals.HOC.per_month}, Uruguay {goals.HU.per_month} y Cobija {goals.HOB.per_month}. Bono = monto × puntos ÷ 100. <b>Condición mínima:</b> si {MAX_MISSED_INDICATORS} o más de los 6 indicadores de recepción de Centro no se cumplen, no hay bono de apoyo ese mes.
       </p>
       {canManage && (

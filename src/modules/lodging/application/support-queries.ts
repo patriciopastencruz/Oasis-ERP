@@ -80,9 +80,10 @@ export async function loadSupportBonus(supabase: Supabase, bonuses: UnitBonus[],
     : { pool: 0, userId: null, goals: DEFAULT_SUPPORT_GOALS, configured: false };
   const person = Array.isArray(personRes.data) ? (personRes.data[0] as { id: string; name: string } | undefined) : undefined;
 
+  const deadlineHour = first.config.closingDeadlineHour;
   let counts = new Map<string, number>();
   let reservationsError = false;
-  let closings: { expected: number; issued: number; onTime: number } | null = null;
+  let closings: { expected: number; issued: number; onTime: number; deadlineHour: number } | null = null;
   let payments: { total: number; withReceipt: number; withDifference: number } | null = null;
   if (config.userId) {
     const unitIds = bonuses.map((b) => b.unit.id);
@@ -112,7 +113,8 @@ export async function loadSupportBonus(supabase: Supabase, bonuses: UnitBonus[],
       closings = {
         expected: unitIds.length * weekdaysInMonth(month),
         issued: list.length,
-        onTime: list.filter((c) => c.issued_at && new Date(c.issued_at).getTime() < closingDeadline(c.closing_date).getTime()).length,
+        deadlineHour,
+        onTime: list.filter((c) => c.issued_at && new Date(c.issued_at).getTime() < closingDeadline(c.closing_date, deadlineHour).getTime()).length,
       };
     }
     if (!paymentsRes.error) {

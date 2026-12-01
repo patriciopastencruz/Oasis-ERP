@@ -4,6 +4,7 @@ import {
   cappedOccupancyPct,
   MAX_MISSED_INDICATORS,
   closingDeadline,
+  lastDueClosingDay,
   computeBonus,
   isWeekendDay,
   tierFactor,
@@ -288,5 +289,63 @@ describe("corrección de administración al orden administrativo", () => {
     const late = { ...base.order, closings: { due: 20, onTime: 19, lateDays: [28] } };
     expect(computeBonus({ ...base, order: late, orderCorrection: "  " }).rows.find((x) => x.key === "order")!.status).toBe("miss");
     expect(computeBonus({ ...base, order: late, orderCorrection: null }).points).toBe(computeBonus({ ...base, order: late }).points);
+  });
+});
+
+describe("diciembre: plazo de cierre hasta las 10:00 y mejoras (opcional)", () => {
+  it("el plazo se puede mover a las 10:00 de Santiago del día siguiente", () => {
+    // Diciembre: horario de verano (UTC-3) → 10:00 locales = 13:00 UTC.
+    expect(closingDeadline("2026-12-05", 10).toISOString()).toBe("2026-12-06T13:00:00.000Z");
+    // Sin hora sigue siendo 06:00 (noviembre no cambia).
+    expect(closingDeadline("2026-11-05").toISOString()).toBe("2026-11-06T09:00:00.000Z");
+  });
+
+  it("un día solo vence cuando pasa su plazo: entre las 06:00 y las 10:00 aún no cuenta como atrasado", () => {
+    const at0700 = new Date("2026-12-11T10:00:00Z"); // 07:00 del 11
+    expect(lastDueClosingDay("2026-12-31", 6, at0700)).toBe("2026-12-10");
+    expect(lastDueClosingDay("2026-12-31", 10, at0700)).toBe("2026-12-09");
+    const at1100 = new Date("2026-12-11T14:00:00Z"); // 11:00 del 11
+    expect(lastDueClosingDay("2026-12-31", 10, at1100)).toBe("2026-12-10");
+    // Con el mes terminado no pasa de su último día.
+    expect(lastDueClosingDay("2026-12-31", 10, new Date("2027-01-05T14:00:00Z"))).toBe("2026-12-31");
+  });
+
+  const decWeights = { occupancy: 15, adr: 25, booking: 25, survey: 5, inspections: 5, order: 15 };
+  const dec: BonusInput = { ...base, weights: decWeights };
+
+  it("sin el indicador de mejoras (noviembre) el total sigue siendo 100", () => {
+    expect(computeBonus({ ...base }).rows.some((x) => x.key === "improvements")).toBe(false);
+    expect(computeBonus({ ...base }).points).toBeCloseTo(100, 5);
+  });
+
+  it("los 6 indicadores cumplidos suman 90 y las mejoras aprobadas completan los 100", () => {
+    const without = computeBonus({ ...dec, improvements: { weight: 10, approvedReason: null } });
+    expect(without.points).toBeCloseTo(90, 5);
+    expect(without.amount).toBe(90000);
+    const imp = row(without, "improvements");
+    expect(imp.status).toBe("na");
+    expect(without.missedCount).toBe(0);
+    const approved = computeBonus({ ...dec, improvements: { weight: 10, approvedReason: "Informe de decoración recibido" } });
+    expect(approved.points).toBeCloseTo(100, 5);
+    expect(approved.amount).toBe(100000);
+    expect(row(approved, "improvements").status).toBe("met");
+  });
+
+  it("un indicador no evaluado reparte su peso solo entre los demás, sin tocar el de las mejoras", () => {
+    const r = computeBonus({ ...dec, inspections: { cleanings: 0, inspected: 0, avgWaitMinutes: null, maxWaitMinutes: 70 }, improvements: { weight: 10, approvedReason: null } });
+    expect(r.points).toBeCloseTo(90, 5);
+    expect(row(r, "adr").effectiveWeight).toBeCloseTo((25 / 85) * 90, 5);
+  });
+
+  it("las mejoras no impiden el límite de 3 incumplidos ni la rebaja por orden", () => {
+    const bad = computeBonus({
+      ...dec,
+      occupancy: { value: 10, goal: 95 },
+      adr: { value: 1, goal: 30000 },
+      booking: { value: 1, goal: 7.5 },
+      improvements: { weight: 10, approvedReason: "Informe aprobado" },
+    });
+    expect(bad.blockedByMisses).toBe(true);
+    expect(bad.amount).toBe(0);
   });
 });

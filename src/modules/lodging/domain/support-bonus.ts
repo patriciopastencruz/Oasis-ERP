@@ -146,7 +146,7 @@ export type SupportInput = {
    * Cierres de los hostales que ella emitió en el mes dentro de su horario (de días lunes a viernes), sobre los que debía hacer
    * (uno por hostal por día laborable), y cuántos estuvieron a tiempo.
    */
-  closings: { expected: number; issued: number; onTime: number } | null;
+  closings: { expected: number; issued: number; onTime: number; deadlineHour?: number } | null;
   /** Pagos por transferencia o tarjeta que registró dentro de su horario: con comprobante y con diferencia marcada. */
   payments: { total: number; withReceipt: number; withDifference: number } | null;
 };
@@ -178,7 +178,7 @@ export function computeSupportBonus(input: SupportInput) {
   if (c && c.expected > 0) {
     add("closings_done", "Cierres de los hostales hechos por ella", SUPPORT_CLOSING_WEIGHT, c.issued / c.expected, `${c.issued} de ${c.expected} cierres (${pct(Math.min(c.issued / c.expected, 1))})`);
     const onTime = c.issued > 0 ? c.onTime / c.issued : 0;
-    add("closings_on_time", "Cierres a tiempo", SUPPORT_CLOSING_WEIGHT, onTime, `${c.onTime} de ${c.issued} antes de las 06:00 (${pct(onTime)})`);
+    add("closings_on_time", "Cierres a tiempo", SUPPORT_CLOSING_WEIGHT, onTime, `${c.onTime} de ${c.issued} hasta las ${String(c.deadlineHour ?? 6).padStart(2, "0")}:00 (${pct(onTime)})`);
   }
   const p = input.payments;
   if (p && p.total > 0) {

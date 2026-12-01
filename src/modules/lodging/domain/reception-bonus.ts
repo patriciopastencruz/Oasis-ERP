@@ -1,4 +1,4 @@
-import { clp } from "./daily-closing";
+import { addDays, clp, santiagoToday } from "./daily-closing";
 
 /**
  * Bono mensual de recepción por cumplimiento de metas (un monto fijo por hostal).
@@ -20,6 +20,14 @@ export const BONUS_INDICATORS = [
 ] as const;
 
 export type BonusKey = (typeof BONUS_INDICATORS)[number]["key"];
+
+/**
+ * Implementación de mejoras: indicador opcional (decoración, mejora de la experiencia del huésped). No se evalúa
+ * solo: cuenta cuando administración aprueba el informe con fotos, antes y después, explicación y costo de inversión.
+ * Su peso no sale del reparto de los demás indicadores y, si no hay informe aprobado, nunca cuenta como incumplido.
+ */
+export const IMPROVEMENTS_KEY = "improvements" as const;
+export const IMPROVEMENTS_LABEL = "Implementación de mejoras (opcional)";
 export type BonusWeights = Record<BonusKey, number>;
 
 export const DEFAULT_BONUS_WEIGHTS: BonusWeights = {
@@ -67,12 +75,14 @@ export type BonusInput = {
   };
   /** Corrección de administración: motivo por el que el orden administrativo se da por cumplido este mes. */
   orderCorrection?: string | null;
+  /** Mejoras (opcional): peso del indicador (0 = no existe ese mes) y el motivo de aprobación, si administración la dio. */
+  improvements?: { weight: number; approvedReason: string | null } | null;
 };
 
 export type BonusCriterion = { label: string; ok: boolean; text: string };
 
 export type BonusRow = {
-  key: BonusKey;
+  key: BonusKey | typeof IMPROVEMENTS_KEY;
   label: string;
   weight: number;
   /** Peso con el que cuenta realmente, una vez repartidos los indicadores no evaluados. */
@@ -115,17 +125,30 @@ function santiagoOffsetMinutes(at: Date) {
   return m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 0;
 }
 
+/** Hora (Santiago) del día siguiente hasta la que un cierre diario cuenta a tiempo, hasta noviembre de 2026. */
+export const DEFAULT_CLOSING_DEADLINE_HOUR = 6;
+
 /**
- * Plazo del cierre de un día: 06:00 (hora de Santiago) del día siguiente, cuando
- * termina el día de trabajo. Un cierre emitido por primera vez después está atrasado.
+ * Plazo del cierre de un día: `hour` (06:00 por defecto, hora de Santiago) del día siguiente.
+ * Un cierre emitido por primera vez después está atrasado.
  */
-export function closingDeadline(closingDate: string) {
+export function closingDeadline(closingDate: string, hour = DEFAULT_CLOSING_DEADLINE_HOUR) {
   const next = new Date(`${closingDate}T12:00:00Z`);
   next.setUTCDate(next.getUTCDate() + 1);
-  const localSixAm = Date.UTC(next.getUTCFullYear(), next.getUTCMonth(), next.getUTCDate(), 6, 0, 0);
-  let instant = new Date(localSixAm - santiagoOffsetMinutes(new Date(localSixAm)) * 60_000);
-  instant = new Date(localSixAm - santiagoOffsetMinutes(instant) * 60_000);
+  const localDeadline = Date.UTC(next.getUTCFullYear(), next.getUTCMonth(), next.getUTCDate(), hour, 0, 0);
+  let instant = new Date(localDeadline - santiagoOffsetMinutes(new Date(localDeadline)) * 60_000);
+  instant = new Date(localDeadline - santiagoOffsetMinutes(instant) * 60_000);
   return instant;
+}
+
+/**
+ * Último día de trabajo cuyo plazo de cierre ya venció (hora `hour` del día siguiente), sin pasar de `reference`.
+ * Un día cuyo plazo aún corre no cuenta como atrasado: todavía puede emitirse a tiempo.
+ */
+export function lastDueClosingDay(reference: string, hour = DEFAULT_CLOSING_DEADLINE_HOUR, now = new Date()) {
+  let day = addDays(santiagoToday(now), -1);
+  while (closingDeadline(day, hour).getTime() > now.getTime()) day = addDays(day, -1);
+  return reference < day ? reference : day;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -228,11 +251,30 @@ export function computeBonus(input: BonusInput) {
     }),
   ];
 
+  // Los indicadores base reparten entre sí 100 menos el peso de las mejoras (opcional), que suma aparte si se aprueban.
+  const improvementsWeight = Math.max(0, input.improvements?.weight ?? 0);
   const evaluatedWeight = rows.reduce((sum, x) => sum + (x.status === "na" ? 0 : x.weight), 0);
   for (const x of rows) {
     if (x.status === "na" || evaluatedWeight === 0) continue;
-    x.effectiveWeight = (x.weight / evaluatedWeight) * 100;
+    x.effectiveWeight = (x.weight / evaluatedWeight) * (100 - improvementsWeight);
     x.earned = x.effectiveWeight * x.factor;
+  }
+  if (improvementsWeight > 0) {
+    const reason = input.improvements?.approvedReason?.trim();
+    rows.push({
+      key: IMPROVEMENTS_KEY,
+      label: IMPROVEMENTS_LABEL,
+      weight: improvementsWeight,
+      effectiveWeight: reason ? improvementsWeight : 0,
+      value: null,
+      goal: null,
+      status: reason ? "met" : "na",
+      factor: reason ? 1 : 0,
+      earned: reason ? improvementsWeight : 0,
+      note: reason ? null : "Opcional: sin informe aprobado",
+      corrected: false,
+      criteria: reason ? [{ label: "Informe de mejoras aprobado por administración", ok: true, text: reason }] : [],
+    });
   }
   const points = rows.reduce((sum, x) => sum + x.earned, 0);
   const orderRow = rows.find((x) => x.key === "order")!;

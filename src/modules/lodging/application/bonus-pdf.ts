@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { clp } from "../domain/daily-closing";
-import { MAX_MISSED_INDICATORS, type BonusKey, type BonusStatus } from "../domain/reception-bonus";
+import { MAX_MISSED_INDICATORS, type BonusStatus } from "../domain/reception-bonus";
 import type { UnitBonus } from "./bonus-queries";
 import type { SupportBonus } from "./support-queries";
 
@@ -11,7 +11,7 @@ const safe = (v: unknown) =>
   String(v ?? "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—−]/g, "-").replace(/≥/g, ">=").replace(/…/g, "...").replace(/[^\x20-\xFF]/g, " ");
 const num = (v: number, d = 1) => v.toLocaleString("es-CL", { minimumFractionDigits: d, maximumFractionDigits: d });
 const status: Record<BonusStatus, string> = { met: "Cumple", half: "Parcial", miss: "No cumple", na: "No evaluado" };
-function fmt(key: BonusKey, v: number | null) {
+function fmt(key: string, v: number | null) {
   if (v === null) return "-";
   if (key === "adr") return clp(v);
   if (key === "inspections") return `${Math.round(v)} min`;
@@ -44,7 +44,7 @@ export async function buildBonusPdf(input: { monthLabel: string; provisional: bo
 
   text("Bono de recepcion", M, 20, B, BLUE);
   y -= 26;
-  text(`${input.monthLabel}${input.provisional ? " - resultado PROVISORIO (el mes aun no termina)" : ""}`, M, 10, R, MUTED);
+  text(`${input.monthLabel}${input.provisional ? " - resultado PROVISORIO (el mes aun no termina)" : " - resultado DEFINITIVO"}`, M, 10, R, MUTED);
   y -= 22;
   // Sin el total general arriba: el PDF se entrega a recepción, que ve solo el monto de su hostal.
   const total = input.bonuses.reduce((s, b) => s + b.result.amount, 0);
@@ -114,16 +114,29 @@ export async function buildBonusPdf(input: { monthLabel: string; provisional: bo
       }
     }
     y -= 4;
+    need(80);
     text("Encuesta QR: mitad por reunir el minimo de evaluaciones y mitad por llegar al promedio meta.", M, 7, R, MUTED);
     y -= 9;
     text("Ocupacion, venta promedio y Booking: cumple o no cumple, segun la meta del hostal (sin parcial).", M, 7, R, MUTED);
     y -= 9;
     text(`Aseo: todos los aseos inspeccionados y, en promedio, dentro de ${b.config.inspectionMaxWait} min de terminado el aseo (cumple o no cumple).`, M, 7, R, MUTED);
     y -= 9;
-    text("Orden: cierres diarios emitidos antes de las 06:00 del dia siguiente (los emita la recepcion o la persona de apoyo) y sin saldos pendientes", M, 7, R, MUTED);
-    y -= 9;
-    text("de estadias terminadas (excluye empresa a credito); si no se cumple ninguno, el bono baja al 50%.", M, 7, R, MUTED);
-    y -= 9;
+    const hh = String(b.config.closingDeadlineHour).padStart(2, "0");
+    const notes = [
+      `Orden: cierres diarios de todos los dias (incluidos sabados y domingos) emitidos hasta las ${hh}:00 del dia siguiente`,
+      "(los emita la recepcion o la persona de apoyo) y sin saldos pendientes de estadias terminadas (excluye empresa a credito);",
+      "si no se cumple ninguno, el bono baja al 50%.",
+      ...(b.config.improvementsWeight > 0
+        ? [
+            `Mejoras (opcional, ${b.config.improvementsWeight} puntos): informe aprobado por administracion con fotos, antes y despues, explicacion y costo`,
+            "de inversion; sin informe aprobado no suma ni se considera incumplido.",
+          ]
+        : []),
+    ];
+    for (const n of notes) {
+      text(n, M, 7, R, MUTED);
+      y -= 9;
+    }
     text(`Condicion minima: si ${MAX_MISSED_INDICATORS} o mas indicadores no se cumplen, no hay bono de desempeno ese mes.`, M, 7, R, MUTED);
     y -= 24;
   }
