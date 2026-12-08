@@ -26,6 +26,7 @@ import {
   projectDetailContext,
 } from "@/modules/sales/projects/application/queries";
 import { ProjectStatusActions } from "@/components/sales/project-status-actions";
+import { ProjectProductionPanel } from "@/components/production/project-production-panel";
 import { ProjectExpenseForm } from "@/components/sales/project-expense-form";
 import { ConfirmButton } from "@/components/sales/confirm-button";
 import {
@@ -656,6 +657,16 @@ export default async function ProjectDetailPage({
             </div>
           </div>
         </Panel>
+      )}
+
+      {tab === "produccion" && (
+        <ProjectProductionPanel
+          projectId={id}
+          unitId={unit.id}
+          canManage={ctx.permissions.has("production.manage")}
+          canSee={["production.view", "production.manage", "production.approve"].some((p) => ctx.permissions.has(p))}
+          projectOpen={!isClosed}
+        />
       )}
 
       {tab === "equipo" && (

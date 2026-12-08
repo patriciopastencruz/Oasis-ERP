@@ -14,6 +14,8 @@ export default async function Home() {
       ? "/inicio"
       : ctx.permissions.has("administration.approvals.view")
         ? "/admin/approvals"
+        : ctx.role?.key === "production_operator"
+          ? "/produccion"
         : ctx.role?.key === "driver"
           ? "/finance/distribution/driver"
           : ctx.permissions.has("finance.distribution.view")

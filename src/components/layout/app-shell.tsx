@@ -30,6 +30,7 @@ import {
   PackageOpen,
   Bot,
   FolderKanban,
+  Factory,
   MessageCircle,
   ListTodo,
   Mail,
@@ -383,6 +384,12 @@ const operationNav = [
     label: "Nuevo proyecto",
     icon: FolderKanban,
     permission: "sales.projects.create",
+  },
+  {
+    href: "/produccion",
+    label: "Producción",
+    icon: Factory,
+    permission: "production.view",
   },
   {
     href: "/sales/closing",

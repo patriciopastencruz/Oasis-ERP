@@ -96,6 +96,8 @@ Nació el 2026-10-21 y es la parte más activa del repositorio. Código en `src/
 
 Módulo "Proyectos" (convertir una cotización aprobada en proyecto, gastos con IVA calculado en servidor, estado de resultados sin mezclar IVA, equipo, documentos privados, bitácora, cierre/reapertura/cancelación). Diseño y decisiones en `docs/proyectos-oasis-modulares.md`; migración base `20260727010000_om_projects.sql`. Lección registrada: en las políticas de Storage, calificar `storage.objects.name` cuando otra tabla del mismo subquery también tiene columna `name`.
 
+
+**Producción** (control de tiempos por etapa con QR, `/produccion`): ver `docs/produccion-oasis-modulares.md`.
 ## 8. Qué queda fuera del repositorio (no asumir que se sabe)
 
 - El historial de conversaciones entre el dueño y los agentes; las decisiones de negocio recientes están aquí y en los mensajes de commit.

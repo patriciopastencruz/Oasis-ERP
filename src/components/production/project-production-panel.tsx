@@ -1,0 +1,149 @@
+import Link from "next/link";
+import { Panel } from "@/components/ui/page";
+import { inputClass } from "@/modules/sales/ui";
+import { createModulesAction } from "@/modules/production/application/actions";
+import { loadProjectModules, loadRoutes } from "@/modules/production/application/queries";
+import { formatHours, HOURS_PER_WORKDAY } from "@/modules/production/domain/working-time";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { fmtEstimate, ModuleBadge, ProgressBar, StageBadge } from "./production-ui";
+
+/** Pestaña «Producción» de la ficha del proyecto: módulos, su avance y creación de módulos con QR. */
+export async function ProjectProductionPanel({
+  projectId,
+  unitId,
+  canManage,
+  canSee,
+  projectOpen,
+}: {
+  projectId: string;
+  unitId: string;
+  canManage: boolean;
+  canSee: boolean;
+  projectOpen: boolean;
+}) {
+  if (!canSee) {
+    return (
+      <Panel>
+        <p className="text-sm text-[#5c6f85]">No tienes permiso para ver la producción de este proyecto.</p>
+      </Panel>
+    );
+  }
+  const supabase = await createSupabaseServerClient();
+  const [modules, routes] = await Promise.all([loadProjectModules(supabase, unitId, projectId), loadRoutes(supabase, unitId)]);
+  const moduleRoutes = routes.filter((r) => r.kind === "module");
+  const active = modules.filter((m) => m.status === "active");
+
+  return (
+    <div className="space-y-6">
+      <Panel>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Módulos en fabricación</h2>
+            <p className="text-sm text-[#5c6f85]">
+              Cada módulo tiene su QR. El operador lo escanea para iniciar y terminar su etapa; el encargado de obra da el V°B°.
+            </p>
+          </div>
+          {active.length > 0 && (
+            <a
+              href={`/api/production/labels?project=${projectId}`}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-xl bg-[var(--oasis-primary)] px-4 py-2 text-sm font-semibold text-white"
+            >
+              Imprimir etiquetas QR
+            </a>
+          )}
+        </div>
+        {modules.length === 0 ? (
+          <p className="mt-4 text-sm text-[#5c6f85]">Este proyecto aún no tiene módulos en producción.</p>
+        ) : (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <thead className="text-xs text-[#5c6f85]">
+                <tr>
+                  <th className="py-2">Módulo</th>
+                  <th>Estado</th>
+                  <th>Etapa en curso</th>
+                  <th className="text-right">Trabajado / estándar</th>
+                  <th>Avance</th>
+                  <th>Término estimado</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {modules.map((m) => (
+                  <tr key={m.id}>
+                    <td className="py-2 pr-2">
+                      <Link href={`/produccion/modulos/${m.id}`} className="font-semibold text-[var(--oasis-primary)]">
+                        {m.code}
+                      </Link>
+                      {m.label && <span className="text-[#5c6f85]"> · {m.label}</span>}
+                      <span className="block text-xs text-[#5c6f85]">
+                        {m.route_name}
+                        {m.has_bathroom ? " · con baño" : ""}
+                      </span>
+                    </td>
+                    <td><ModuleBadge status={m.summary.status} /></td>
+                    <td>
+                      {m.summary.current && m.status === "active" ? (
+                        <span className="flex flex-col gap-1">
+                          <span>{m.summary.current.name}</span>
+                          <StageBadge status={m.summary.current.status} />
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className={`text-right ${m.summary.workedHours > m.summary.standardHours ? "font-semibold text-red-700" : ""}`}>
+                      {formatHours(m.summary.workedHours)} / {formatHours(m.summary.standardHours)}
+                    </td>
+                    <td className="w-32"><ProgressBar value={m.summary.progress} /></td>
+                    <td>{fmtEstimate(m.summary.estimatedEnd)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+
+      {canManage && projectOpen && (
+        <Panel>
+          <h2 className="text-lg font-semibold">Agregar módulos</h2>
+          <p className="text-sm text-[#5c6f85]">Las etapas y tiempos se toman del procedimiento de fabricación según el tipo.</p>
+          <form action={createModulesAction} className="mt-4 grid gap-4 md:grid-cols-4 md:items-end">
+            <input type="hidden" name="project_id" value={projectId} />
+            <label className="text-sm font-medium md:col-span-2">
+              Tipo de módulo
+              <select name="route_code" required className={inputClass} defaultValue="">
+                <option value="" disabled>
+                  Elige el tipo
+                </option>
+                {moduleRoutes.map((r) => {
+                  const days = r.stages.reduce((s, x) => s + x.standard_days, 0);
+                  return (
+                    <option key={r.code} value={r.code}>
+                      {r.name} · {days.toLocaleString("es-CL")} días ({formatHours(days * HOURS_PER_WORKDAY)})
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+            <label className="text-sm font-medium">
+              Cantidad
+              <input type="number" name="quantity" min={1} max={20} defaultValue={1} required className={inputClass} />
+            </label>
+            <label className="flex items-center gap-2 text-sm font-medium md:pb-3">
+              <input type="checkbox" name="has_bathroom" className="size-4" /> Con baño interior (+4 días)
+            </label>
+            <label className="text-sm font-medium md:col-span-3">
+              Nombre o uso (opcional)
+              <input name="label" maxLength={80} placeholder="Ej.: Oficina, Comedor" className={inputClass} />
+            </label>
+            <button className="rounded-xl bg-[var(--oasis-primary)] px-4 py-2.5 text-sm font-semibold text-white">Crear módulos</button>
+          </form>
+          <p className="mt-2 text-xs text-[#5c6f85]">La bodega (tipo D) no lleva baño.</p>
+        </Panel>
+      )}
+    </div>
+  );
+}
