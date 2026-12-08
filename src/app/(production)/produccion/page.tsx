@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { QrCode } from "lucide-react";
 import {
   card,
   Flash,
@@ -61,26 +60,6 @@ export default async function ProductionHome({
   return (
     <div className="space-y-4">
       <Flash success={q.success} error={q.error} />
-      <section className={`${card} flex items-center gap-4`}>
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#e8f0fa] text-[#0b4f9c]">
-          <QrCode size={26} />
-        </span>
-        {canApprove && !showMyWork ? (
-          <p className="text-sm leading-6">
-            Primero ves las etapas que <b>esperan tu V°B°</b>: tócalas para
-            aprobar u observar. Debajo está toda la planta. Te llega un correo
-            cuando un operador detiene una etapa.
-          </p>
-        ) : (
-          <p className="text-sm leading-6">
-            Abre tu módulo desde <b>«Mis módulos asignados»</b> o{" "}
-            <b>escanea el QR pegado en el módulo</b> con la cámara del teléfono.
-            Colación y descansos no se marcan: el sistema cuenta solo la jornada
-            (lun–vie, 9:00–19:00).
-          </p>
-        )}
-      </section>
-
       {canApprove && (
         <section>
           <h2 className="mb-2 font-bold">Esperan tu V°B°</h2>
