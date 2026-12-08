@@ -1,3 +1,4 @@
+import { ConfirmFinish } from "@/components/production/confirm-finish";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { card, field, Flash, fmtDateTime, StageBadge, StageTimeline } from "@/components/production/production-ui";
@@ -127,7 +128,7 @@ export default async function ScanPage({
             {actions.includes("finish") && (
               <form action={productionActAction}>
                 {hidden("finish")}
-                <button className={`${big} bg-emerald-600`}>Terminar etapa</button>
+                <ConfirmFinish stageName={stage.name} className={`${big} bg-emerald-600`} />
               </form>
             )}
             {actions.includes("join") && (
