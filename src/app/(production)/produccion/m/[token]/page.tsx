@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { card, field, Flash, fmtDateTime, StageBadge, StageStepper, StageTimeline } from "@/components/production/production-ui";
+import { card, field, Flash, fmtDateTime, StageBadge, StageTimeline } from "@/components/production/production-ui";
 import { productionActAction } from "@/modules/production/application/actions";
 import { loadModuleByToken, productionContext } from "@/modules/production/application/queries";
 import { availableActions, STOP_REASONS } from "@/modules/production/domain/production";
@@ -55,7 +55,6 @@ export default async function ScanPage({
           {mod.route_name}
           {mod.has_bathroom ? " · con baño" : ""}
         </p>
-        <StageStepper stages={mod.stages} currentId={stage?.id} />
       </section>
 
       {mod.status === "cancelled" && <p className="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-700">Este módulo está anulado: {mod.cancel_reason}</p>}
