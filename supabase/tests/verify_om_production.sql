@@ -7,21 +7,24 @@ select id as om_unit_id from public.business_units where company_id=:'company_id
 \set operator_id '00000000-0000-4000-8000-0000000d9002'
 \set foreman_id '00000000-0000-4000-8000-0000000d9003'
 \set worker_id '00000000-0000-4000-8000-0000000d9004'
+\set alerts_id '00000000-0000-4000-8000-0000000d9005'
 \set project_id '00000000-0000-4000-8000-0000000d9101'
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at) values
  (:'boss_id','authenticated','authenticated','prod-boss@local.test','x',now(),now(),now()),
  (:'operator_id','authenticated','authenticated','prod-operator@local.test','x',now(),now(),now()),
  (:'foreman_id','authenticated','authenticated','prod-foreman@local.test','x',now(),now(),now()),
- (:'worker_id','authenticated','authenticated','prod-worker@local.test','x',now(),now(),now());
+ (:'worker_id','authenticated','authenticated','prod-worker@local.test','x',now(),now(),now()),
+ (:'alerts_id','authenticated','authenticated','prod-alerts@local.test','x',now(),now(),now());
 insert into public.profiles(id,role_id,first_name,last_name,email,job_title,created_by) values
  (:'boss_id',(select id from public.roles where key='general_manager'),'Prod','Gerente','prod-boss@local.test','Pruebas',:'boss_id'),
  (:'operator_id',(select id from public.roles where key='production_operator'),'Prod','Soldador','prod-operator@local.test','Pruebas',:'boss_id'),
  (:'foreman_id',(select id from public.roles where key='foreman'),'Prod','Encargado','prod-foreman@local.test','Pruebas',:'boss_id'),
- (:'worker_id',(select id from public.roles where key='worker'),'Prod','Otro','prod-worker@local.test','Pruebas',:'boss_id');
-insert into public.user_companies(user_id,company_id) values(:'boss_id',:'company_id'),(:'operator_id',:'company_id'),(:'foreman_id',:'company_id'),(:'worker_id',:'company_id');
+ (:'worker_id',(select id from public.roles where key='worker'),'Prod','Otro','prod-worker@local.test','Pruebas',:'boss_id'),
+ (:'alerts_id',(select id from public.roles where key='superadmin'),'Prod','Dueño','prod-alerts@local.test','Pruebas',:'boss_id');
+insert into public.user_companies(user_id,company_id) values(:'boss_id',:'company_id'),(:'operator_id',:'company_id'),(:'foreman_id',:'company_id'),(:'worker_id',:'company_id'),(:'alerts_id',:'company_id');
 insert into public.user_business_units(user_id,company_id,business_unit_id) values
- (:'boss_id',:'company_id',:'om_unit_id'),(:'operator_id',:'company_id',:'om_unit_id'),(:'foreman_id',:'company_id',:'om_unit_id'),(:'worker_id',:'company_id',:'om_unit_id');
+ (:'boss_id',:'company_id',:'om_unit_id'),(:'operator_id',:'company_id',:'om_unit_id'),(:'foreman_id',:'company_id',:'om_unit_id'),(:'worker_id',:'company_id',:'om_unit_id'),(:'alerts_id',:'company_id',:'om_unit_id');
 \set quotation_id '00000000-0000-4000-8000-0000000d9201'
 \set line_id '00000000-0000-4000-8000-0000000d9301'
 insert into public.om_quotations(id,company_id,business_unit_id,client_company,net,iva,total,status,created_by)
@@ -226,15 +229,21 @@ reset role;
 do $$
 begin
   if (select count(*) from public.audit_logs where entity_type='om_production_events')<9 then raise exception 'Faltan registros de auditoría'; end if;
-  -- La detención y el término de una etapa le llegan por correo al encargado.
+  -- Término y detención: correo solo a quien tiene production.email_alerts (superadmin); el encargado los ve en la campana.
   if not exists(select 1 from public.approval_email_outbox
-    where recipient_email='prod-foreman@local.test' and event_key='production.stage_finished.review_assigned') then
-    raise exception 'El término de etapa no se envió por correo al encargado';
+    where recipient_email='prod-alerts@local.test' and event_key='production.stage_finished.review_assigned') then
+    raise exception 'El término de etapa no se envió por correo a quien recibe alertas';
   end if;
   if not exists(select 1 from public.approval_email_outbox
-    where recipient_email='prod-foreman@local.test' and event_key='production.stage_stopped.review_assigned'
+    where recipient_email='prod-alerts@local.test' and event_key='production.stage_stopped.review_assigned'
       and body like '%por falta de material: Falta perfil 100x50%') then
-    raise exception 'La detención no se envió por correo al encargado';
+    raise exception 'La detención no se envió por correo a quien recibe alertas';
+  end if;
+  if exists(select 1 from public.approval_email_outbox where recipient_email in('prod-foreman@local.test','prod-boss@local.test') and event_key like 'production.%') then
+    raise exception 'Le llegó un correo de producción a alguien sin production.email_alerts';
+  end if;
+  if not exists(select 1 from public.notifications where recipient_id='00000000-0000-4000-8000-0000000d9003' and event_key='production.stage_stopped') then
+    raise exception 'El encargado no vio la detención en la campana';
   end if;
   if exists(select 1 from public.approval_email_outbox where recipient_email='prod-operator@local.test' and event_key like 'production.%') then
     raise exception 'Al operador que detuvo le llegó su propio correo';

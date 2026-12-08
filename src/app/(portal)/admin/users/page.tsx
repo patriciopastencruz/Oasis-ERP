@@ -6,6 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requirePermission } from "@/modules/platform/auth/application/session";
 import {
   sendRecoveryAction,
+  setUserPasswordAction,
   toggleUserAction,
 } from "@/modules/platform/admin/application/actions";
 
@@ -118,6 +119,46 @@ export default async function Users({
             }))}
             units={units ?? []}
           />
+          <form
+            action={setUserPasswordAction}
+            className="mt-5 grid gap-3 border-t pt-4 md:grid-cols-[1fr_1fr_auto] md:items-end"
+            autoComplete="off"
+          >
+            <input type="hidden" name="id" value={editUser.id} />
+            <h3 className="font-semibold md:col-span-3">Cambiar contraseña</h3>
+            <p className="-mt-2 text-xs text-slate-500 md:col-span-3">
+              Define una nueva contraseña para este usuario (mínimo 8
+              caracteres). Entrégasela en persona: la anterior deja de
+              funcionar.
+            </p>
+            <label className="text-sm">
+              Nueva contraseña
+              <input
+                type="password"
+                name="password"
+                required
+                minLength={8}
+                maxLength={72}
+                autoComplete="new-password"
+                className="mt-1 w-full rounded-xl border bg-white px-3 py-2"
+              />
+            </label>
+            <label className="text-sm">
+              Repetir contraseña
+              <input
+                type="password"
+                name="password_confirmation"
+                required
+                minLength={8}
+                maxLength={72}
+                autoComplete="new-password"
+                className="mt-1 w-full rounded-xl border bg-white px-3 py-2"
+              />
+            </label>
+            <button className="rounded-xl bg-[#083f7d] px-4 py-2 text-white">
+              Guardar contraseña
+            </button>
+          </form>
         </Panel>
       )}
       <div className="grid gap-5 xl:grid-cols-[1fr_380px]">

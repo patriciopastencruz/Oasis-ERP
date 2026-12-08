@@ -4,11 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { requirePermission } from "@/modules/platform/auth/application/session";
-import {
-  createUserSchema,
-  updateUserSchema,
-  type UserActionResult,
-} from "./user-schema";
+import { createUserSchema, setPasswordSchema, type UserActionResult, updateUserSchema } from "./user-schema";
 
 const text = z.string().trim().min(1).max(160);
 const uuid = z.string().uuid();
@@ -271,6 +267,31 @@ export async function toggleUserAction(form: FormData) {
     { active },
   );
   revalidatePath("/admin/users");
+}
+export async function setUserPasswordAction(form: FormData) {
+  const actor = await requirePermission("administration.users.manage");
+  const admin = createSupabaseAdminClient();
+  const parsed = setPasswordSchema.safeParse(Object.fromEntries(form));
+  const back = `/admin/users?edit=${encodeURIComponent(String(form.get("id") ?? ""))}`;
+  const failHere = (message: string): never =>
+    redirect(`${back}&error=${encodeURIComponent(message)}`);
+  if (!parsed.success) return failHere(parsed.error.issues[0].message);
+  const v = parsed.data;
+  const { data: target } = await admin
+    .from("profiles")
+    .select("id,email")
+    .eq("id", v.id)
+    .single();
+  if (!target) fail("/admin/users", "Usuario no encontrado");
+  const { error } = await admin.auth.admin.updateUserById(v.id, {
+    password: v.password,
+  });
+  if (error) failHere("No se pudo cambiar la contraseña. Intenta de nuevo.");
+  // La contraseña nunca se guarda en la auditoría: solo quién la cambió y a quién.
+  await audit(admin, actor.user.id, "password_set", "profiles", v.id, null, {
+    email: target!.email,
+  });
+  redirect(`${back}&success=Contraseña actualizada`);
 }
 export async function sendRecoveryAction(form: FormData) {
   await requirePermission("administration.users.manage");

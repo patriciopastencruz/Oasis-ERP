@@ -26,6 +26,20 @@ export const createUserSchema = userAssignmentSchema
     path: ["password_confirmation"],
   });
 export const updateUserSchema = userAssignmentSchema.extend({ id: uuid });
+/** El administrador define una nueva contraseña para un usuario (misma regla que al crearlo). */
+export const setPasswordSchema = z
+  .object({
+    id: uuid,
+    password: z
+      .string()
+      .min(8, "La contraseña debe tener al menos 8 caracteres.")
+      .max(72, "La contraseña no puede superar 72 caracteres."),
+    password_confirmation: z.string(),
+  })
+  .refine((value) => value.password === value.password_confirmation, {
+    message: "Las contraseñas no coinciden.",
+    path: ["password_confirmation"],
+  });
 export type UserActionResult = {
   success: boolean;
   message?: string;

@@ -46,7 +46,7 @@ export function notificationActionPath(
       return `/supply/lists/${entityId}`;
     case "om_production_module":
       // Asignación y término de etapa llevan al inicio de Producción: ahí están «Mis módulos» y «Esperan tu V°B°».
-      return eventKey === "production.module_assigned" || eventKey === "production.stage_finished.review_assigned"
+      return eventKey === "production.module_assigned" || eventKey?.startsWith("production.stage_finished")
         ? "/produccion"
         : `/produccion/modulos/${entityId}`;
     case "lodging_closing_authorization":

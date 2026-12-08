@@ -83,3 +83,19 @@ describe("control de producción de Oasis Modulares", () => {
     expect(sql.match(/security definer set search_path=''/g)?.length).toBe(12);
   });
 });
+
+const alerts = readFileSync(resolve(process.cwd(), "supabase/migrations/20261208210526_om_production_email_alerts.sql"), "utf8");
+
+describe("correos de producción solo para quien tiene production.email_alerts", () => {
+  it("crea el permiso, lo da a Superadministrador y envía correo solo a ellos", () => {
+    expect(alerts.trimStart().startsWith("begin;")).toBe(true);
+    expect(alerts.trimEnd().endsWith("commit;")).toBe(true);
+    expect(alerts).toContain("('production.email_alerts','production',");
+    expect(alerts).toContain("where r.key='superadmin' and p.key='production.email_alerts'");
+    expect(alerts).toContain("k.key='production.email_alerts' and k.active) then '.review_assigned' else '' end");
+    expect(alerts).toContain("revoke execute on function public.om_production_notify(public.business_units,uuid,text,text,text,uuid) from public,anon,authenticated;");
+    expect(alerts).toContain("perform public.om_production_notify(u,me,'production.stage_finished',");
+    expect(alerts).toContain("perform public.om_production_notify(u,me,'production.stage_stopped',");
+    expect(alerts).not.toContain("om_supply_notify");
+  });
+});

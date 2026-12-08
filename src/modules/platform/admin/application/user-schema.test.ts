@@ -56,3 +56,16 @@ describe("create user assignments", () => {
       );
   });
 });
+
+describe("setPasswordSchema", () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  it("acepta una contraseña válida repetida", async () => {
+    const { setPasswordSchema } = await import("./user-schema");
+    expect(setPasswordSchema.safeParse({ id, password: "ClaveSegura123", password_confirmation: "ClaveSegura123" }).success).toBe(true);
+  });
+  it("rechaza una contraseña corta o que no coincide", async () => {
+    const { setPasswordSchema } = await import("./user-schema");
+    expect(setPasswordSchema.safeParse({ id, password: "corta", password_confirmation: "corta" }).success).toBe(false);
+    expect(setPasswordSchema.safeParse({ id, password: "ClaveSegura123", password_confirmation: "OtraClave123" }).success).toBe(false);
+  });
+});
