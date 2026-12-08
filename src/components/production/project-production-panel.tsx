@@ -48,9 +48,6 @@ export async function ProjectProductionPanel({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">Módulos en fabricación</h2>
-            <p className="text-sm text-[#5c6f85]">
-              Cada módulo tiene su QR. El operador lo escanea para iniciar y terminar su etapa; el encargado de obra da el V°B°.
-            </p>
           </div>
           {active.length > 0 && (
             <a
@@ -64,7 +61,7 @@ export async function ProjectProductionPanel({
           )}
         </div>
         {modules.length === 0 ? (
-          <p className="mt-4 text-sm text-[#5c6f85]">Este proyecto aún no tiene módulos en producción. Inicia la producción desde lo vendido y luego asigna a los operadores.</p>
+          <p className="mt-4 text-sm text-[#5c6f85]">Aún no hay módulos en producción.</p>
         ) : (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[980px] text-left text-sm">
@@ -129,9 +126,6 @@ export async function ProjectProductionPanel({
       {canManage && projectOpen && soldLines.length > 0 && (
         <Panel>
           <h2 className="text-lg font-semibold">Lo vendido en este proyecto</h2>
-          <p className="text-sm text-[#5c6f85]">
-            Elige qué vas a fabricar y toca «Iniciar producción». El tipo se sugiere leyendo la cotización: revísalo antes de confirmar.
-          </p>
           <div className="mt-4 space-y-4">
             {soldLines.map((line) => {
               const suggestion = suggestRoute(line.description);
@@ -181,7 +175,6 @@ export async function ProjectProductionPanel({
             <summary className="cursor-pointer text-lg font-semibold">
               {soldLines.length ? "Otro módulo (no está en la cotización)" : "Agregar módulos"}
             </summary>
-            <p className="mt-1 text-sm text-[#5c6f85]">Las etapas y tiempos se toman del procedimiento de fabricación según el tipo.</p>
             <form action={createModulesAction} className="mt-4 grid gap-4 md:grid-cols-4 md:items-end">
               <input type="hidden" name="project_id" value={projectId} />
               <label className="text-sm font-medium md:col-span-2">
