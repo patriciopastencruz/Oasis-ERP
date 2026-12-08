@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { card, field, Flash, fmtDateTime, fmtEstimate, ModuleBadge, ProgressBar, StageBadge, toLocalInput } from "@/components/production/production-ui";
+import { card, field, Flash, fmtDateTime, fmtEstimate, ModuleBadge, StageBadge, StageStepper, StageTimeline, toLocalInput } from "@/components/production/production-ui";
 import { addExtraStageAction, cancelModuleAction, correctEventAction } from "@/modules/production/application/actions";
 import { loadModule, loadOperators, productionContext } from "@/modules/production/application/queries";
 import { AssignOperators } from "@/components/production/assign-operators";
@@ -45,7 +45,7 @@ export default async function ModuleDetailPage({
           </div>
           <ModuleBadge status={summary.status} />
         </div>
-        <div className="mt-3"><ProgressBar value={summary.progress} /></div>
+        <StageStepper stages={mod.stages} currentId={summary.current?.id} />
         <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
           <Stat label="Horas efectivas trabajadas" value={formatHours(summary.workedHours)} tone={summary.workedHours > summary.standardHours ? "text-red-700" : ""} />
           <Stat label="Estándar del procedimiento" value={`${formatHours(summary.standardHours)} (${(summary.standardHours / 8.5).toLocaleString("es-CL")} días)`} />
@@ -83,6 +83,11 @@ export default async function ModuleDetailPage({
           back={`/produccion/modulos/${mod.id}`}
           editable={canCorrect && active && summary.status !== "done"}
         />
+      </section>
+
+      <section className={card}>
+        <h2 className="font-bold">Etapas</h2>
+        <StageTimeline stages={mod.stages} currentId={summary.current?.id} formatHours={formatHours} />
       </section>
 
       <section className={`${card} overflow-x-auto`}>

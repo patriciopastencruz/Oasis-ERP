@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { card, field, Flash, fmtDateTime, ProgressBar, StageBadge } from "@/components/production/production-ui";
+import { card, field, Flash, fmtDateTime, StageBadge, StageStepper, StageTimeline } from "@/components/production/production-ui";
 import { productionActAction } from "@/modules/production/application/actions";
 import { loadModuleByToken, productionContext } from "@/modules/production/application/queries";
 import { availableActions, STOP_REASONS } from "@/modules/production/domain/production";
@@ -24,7 +24,6 @@ export default async function ScanPage({
 
   const { summary } = mod;
   const stage = summary.current;
-  const index = stage ? mod.stages.findIndex((s) => s.id === stage.id) + 1 : mod.stages.length;
   const lastStart = stage?.events.filter((e) => !e.voided_at && e.kind === "start").at(-1);
   const alreadyIn = Boolean(
     stage &&
@@ -56,12 +55,7 @@ export default async function ScanPage({
           {mod.route_name}
           {mod.has_bathroom ? " · con baño" : ""}
         </p>
-        <div className="mt-3 flex items-center gap-3">
-          <ProgressBar value={summary.progress} />
-          <span className="shrink-0 text-sm font-semibold">
-            {summary.status === "done" ? "Terminado" : `Etapa ${index} de ${mod.stages.length}`}
-          </span>
-        </div>
+        <StageStepper stages={mod.stages} currentId={stage?.id} />
       </section>
 
       {mod.status === "cancelled" && <p className="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-700">Este módulo está anulado: {mod.cancel_reason}</p>}
@@ -201,19 +195,7 @@ export default async function ScanPage({
 
       <section className={card}>
         <h2 className="font-bold">Etapas</h2>
-        <ol className="mt-2 divide-y text-sm">
-          {mod.stages.map((s) => (
-            <li key={s.id} className={`flex items-center justify-between gap-3 py-2 ${s.id === stage?.id ? "font-semibold" : ""}`}>
-              <span className="min-w-0">
-                {s.position}. {s.name}
-              </span>
-              <span className="flex shrink-0 items-center gap-2">
-                {s.workedHours > 0 && <span className="text-xs text-[#5c6f85]">{formatHours(s.workedHours)}</span>}
-                <StageBadge status={s.status} />
-              </span>
-            </li>
-          ))}
-        </ol>
+        <StageTimeline stages={mod.stages} currentId={stage?.id} formatHours={formatHours} />
         {(canView || canApprove) && (
           <Link href={`/produccion/modulos/${mod.id}`} className="mt-3 inline-block text-sm font-semibold text-[#0b4f9c]">
             Ver detalle y tiempos →

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { QrCode } from "lucide-react";
-import { card, Flash, fmtEstimate, ModuleBadge, ProgressBar, StageBadge } from "@/components/production/production-ui";
+import { card, Flash, fmtEstimate, ModuleBadge, StageBadge, StageStepper } from "@/components/production/production-ui";
 import { loadActiveModules, loadMyAssignedModules, productionContext } from "@/modules/production/application/queries";
 import { STAGE_STATUS_LABEL } from "@/modules/production/domain/production";
 import { formatHours } from "@/modules/production/domain/working-time";
@@ -61,13 +61,10 @@ export default async function ProductionHome({ searchParams }: { searchParams: P
                 <div key={m.id} className={card}>
                   <p className="truncate text-xs text-[#5c6f85]">{m.project_number ?? "Proyecto"} · {m.project_name}</p>
                   <p className="text-lg font-bold">{m.code}{m.label ? ` · ${m.label}` : ""}</p>
-                  {s && (
-                    <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
-                      <span>Etapa: {s.name}</span>
-                      <StageBadge status={s.status} />
-                    </p>
+                  <StageStepper stages={m.stages} currentId={s?.id} />
+                  {s && s.status !== "pending" && (
+                    <div className="mt-1"><StageBadge status={s.status} /></div>
                   )}
-                  <div className="mt-2"><ProgressBar value={m.summary.progress} /></div>
                   <Link
                     href={`/produccion/m/${m.qr_token}`}
                     aria-label={`${cta} en ${m.code}${s ? ` (${STAGE_STATUS_LABEL[s.status]})` : ""}`}
@@ -119,10 +116,8 @@ export default async function ProductionHome({ searchParams }: { searchParams: P
                     {s.name} · <span className={late ? "font-semibold text-red-700" : ""}>{formatHours(s.workedHours)}</span> de {formatHours(s.standardHours)}
                   </p>
                 )}
-                <div className="mt-2 flex items-center gap-3">
-                  <ProgressBar value={m.summary.progress} />
-                  <span className="shrink-0 text-xs text-[#5c6f85]">Término est. {fmtEstimate(m.summary.estimatedEnd)}</span>
-                </div>
+                <StageStepper stages={m.stages} currentId={s?.id} />
+                <p className="mt-1 text-xs text-[#5c6f85]">Término est. {fmtEstimate(m.summary.estimatedEnd)}</p>
               </Link>
             );
           })}
