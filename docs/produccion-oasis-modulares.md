@@ -1,12 +1,13 @@
 # Producción (Oasis Modulares) — control de tiempos por etapa con QR
 
-Rama `feat/om-produccion`. Migración `20261208200625_om_production_tracking.sql`, prueba SQL `supabase/tests/verify_om_production.sql`.
+Desplegado el 2026-12-08. Migración `20261208200625_om_production_tracking.sql`, prueba SQL `supabase/tests/verify_om_production.sql`.
 
 ## Flujo
-1. En la ficha del proyecto, pestaña **Producción**, gerencia crea los módulos (tipo A/B/C/D, con o sin baño) e imprime sus etiquetas QR (`/api/production/labels?project=<id>`).
-2. El operador escanea el QR (`/produccion/m/<token>`) con su teléfono y su usuario: **Iniciar**, **Terminar**, **Unirme** o **Detener** (solo por falta de material, clima o ausencia de personal, con explicación).
-3. Al terminar, la etapa queda «Esperando V°B°» y se avisa a quienes tienen `production.approve` (encargado de obra = rol `foreman`). El encargado **aprueba** (se habilita la siguiente) u **observa** (vuelve al operador; cuenta como retrabajo).
-4. `/produccion` muestra la planta; `/produccion/modulos/<id>` los tiempos por etapa, el registro de marcas y la corrección de horas; `/produccion/configuracion` los tipos y los feriados.
+1. En la ficha del proyecto, pestaña **Producción**, gerencia crea los módulos desde **lo vendido** (líneas de la cotización del proyecto; tipo sugerido por la descripción, con o sin baño) e imprime sus etiquetas QR (`/api/production/labels?project=<id>`).
+2. Gerencia o el encargado **asigna** uno o varios operadores a cada módulo (`om_production_assignments`); el operador recibe un aviso en la campana.
+3. El operador entra con su usuario (rol `production_operator` cae directo en `/produccion`) y ve **«Mis módulos asignados»**; también puede escanear el QR (`/produccion/m/<token>`). Acciones: **Iniciar**, **Terminar** (pide confirmación), **Unirme** o **Detener** (solo por falta de material, clima o ausencia de personal, con explicación).
+4. Al terminar o detener, se avisa a quienes tienen `production.approve` (encargado de obra = rol `foreman`) en la campana **y por correo** (claves `production.stage_finished.review_assigned` y `production.stage_stopped.review_assigned`, que la cola `approval_email_outbox` envía). El operador no recibe correos. El encargado ve primero «Esperan tu V°B°» y **aprueba** (se habilita la siguiente) u **observa** (vuelve al operador; cuenta como retrabajo).
+5. `/produccion` muestra la planta (línea de tiempo de etapas con círculos); `/produccion/modulos/<id>` los tiempos por etapa, el registro de marcas y la corrección de horas; `/produccion/configuracion` los tipos y los feriados.
 
 ## Decisiones del dueño (2026-12-08)
 - Se miden **horas efectivas**: lunes a viernes 9:00–19:00, sin feriados. No se marcan pausas por colación ni descansos.
