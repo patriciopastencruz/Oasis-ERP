@@ -52,6 +52,7 @@ describe("control de producción de Oasis Modulares", () => {
   it("los módulos se amarran a lo vendido en la cotización del propio proyecto", () => {
     expect(sql).toContain("quotation_line_id uuid references public.om_quotation_lines(id) on delete set null");
     expect(sql).toContain("ln.quotation_id<>pr.quotation_id then raise exception 'Esa linea no pertenece a la cotizacion del proyecto'");
+    expect(sql).toContain("'production.stage_stopped.review_assigned','Etapa detenida: '||m.code");
     expect(sql).toContain("v_short:=btrim((regexp_split_to_array(btrim(ln.description),'\\s+[—–]\\s+'))[1]);");
     expect(sql).toContain("create function public.om_production_project_lines(p_project uuid)");
   });

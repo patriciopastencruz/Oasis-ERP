@@ -226,6 +226,15 @@ reset role;
 do $$
 begin
   if (select count(*) from public.audit_logs where entity_type='om_production_events')<9 then raise exception 'Faltan registros de auditoría'; end if;
+  -- La detención por falta de material le llega por correo al encargado; el término solo queda en la campana.
+  if not exists(select 1 from public.approval_email_outbox
+    where recipient_email='prod-foreman@local.test' and event_key='production.stage_stopped.review_assigned'
+      and body like '%por falta de material: Falta perfil 100x50%') then
+    raise exception 'La detención no se envió por correo al encargado';
+  end if;
+  if exists(select 1 from public.approval_email_outbox where recipient_email='prod-operator@local.test' and event_key like 'production.%') then
+    raise exception 'Al operador que detuvo le llegó su propio correo';
+  end if;
 end $$;
 
 select 'verify_om_production OK' as result;

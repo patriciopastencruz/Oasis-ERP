@@ -500,8 +500,9 @@ begin
    coalesce(nullif(me_name,''),'Un operador')||' terminó «'||st.name||'» del módulo '||m.code||' ('||m.project_name||'). Revísala y da el V°B°.',
    'om_production_module',m.id);
  elsif p_action='stop' then
-  perform public.om_supply_notify(u,'production.approve',me,'production.stage_stopped','Etapa detenida',
-   coalesce(nullif(me_name,''),'Un operador')||' detuvo «'||st.name||'» del módulo '||m.code||' por '
+  -- Termina en .review_assigned para que el aviso también salga por correo (approval_email_outbox).
+  perform public.om_supply_notify(u,'production.approve',me,'production.stage_stopped.review_assigned','Etapa detenida: '||m.code,
+   coalesce(nullif(me_name,''),'Un operador')||' detuvo «'||st.name||'» del módulo '||m.code||' ('||m.project_name||') por '
     ||case v_reason when 'material' then 'falta de material' when 'clima' then 'clima' else 'ausencia de personal' end||': '||left(v_comment,140),
    'om_production_module',m.id);
  end if;
