@@ -22,8 +22,14 @@ insert into public.profiles(id,role_id,first_name,last_name,email,job_title,crea
 insert into public.user_companies(user_id,company_id) values(:'boss_id',:'company_id'),(:'operator_id',:'company_id'),(:'foreman_id',:'company_id'),(:'worker_id',:'company_id');
 insert into public.user_business_units(user_id,company_id,business_unit_id) values
  (:'boss_id',:'company_id',:'om_unit_id'),(:'operator_id',:'company_id',:'om_unit_id'),(:'foreman_id',:'company_id',:'om_unit_id'),(:'worker_id',:'company_id',:'om_unit_id');
-insert into public.om_projects(id,company_id,business_unit_id,project_number,name,client_company,responsible_id,status,created_by)
-values(:'project_id',:'company_id',:'om_unit_id','PRY-TEST-1','Proyecto producción','Cliente',:'boss_id','manufacturing',:'boss_id');
+\set quotation_id '00000000-0000-4000-8000-0000000d9201'
+\set line_id '00000000-0000-4000-8000-0000000d9301'
+insert into public.om_quotations(id,company_id,business_unit_id,client_company,net,iva,total,status,created_by)
+values(:'quotation_id',:'company_id',:'om_unit_id','Cliente',100,19,119,'delivered',:'boss_id');
+insert into public.om_quotation_lines(id,company_id,business_unit_id,quotation_id,position,description,quantity,unit_price,line_total)
+values(:'line_id',:'company_id',:'om_unit_id',:'quotation_id',1,'Módulo oficina 6x3 panel isopol con baño',2,50,100);
+insert into public.om_projects(id,company_id,business_unit_id,project_number,name,client_company,responsible_id,status,quotation_id,created_by)
+values(:'project_id',:'company_id',:'om_unit_id','PRY-TEST-1','Proyecto producción','Cliente',:'boss_id','manufacturing',:'quotation_id',:'boss_id');
 
 -- El catálogo del procedimiento quedó cargado.
 do $$
@@ -43,7 +49,8 @@ select set_config('request.jwt.claims',format('{"sub":"%s","role":"authenticated
 do $$
 declare failed boolean;
 begin
-  if public.om_production_create_modules('00000000-0000-4000-8000-0000000d9101',jsonb_build_object('route_code','B','has_bathroom',true,'quantity',2))<>2 then
+  if public.om_production_create_modules('00000000-0000-4000-8000-0000000d9101',jsonb_build_object('route_code','B','has_bathroom',true,'quantity',2,
+       'quotation_line_id','00000000-0000-4000-8000-0000000d9301'))<>2 then
     raise exception 'No creó los módulos';
   end if;
   if (select count(*) from public.om_production_stages s join public.om_production_modules m on m.id=s.module_id where m.project_id='00000000-0000-4000-8000-0000000d9101')<>16 then
@@ -52,6 +59,14 @@ begin
   if (select string_agg(code,',' order by module_number) from public.om_production_modules where project_id='00000000-0000-4000-8000-0000000d9101')<>'PRY-TEST-1-M1,PRY-TEST-1-M2' then
     raise exception 'Correlativo de módulos mal asignado';
   end if;
+  if (select modules_created from public.om_production_project_lines('00000000-0000-4000-8000-0000000d9101'))<>2
+     or (select count(*) from public.om_production_modules where label='Módulo oficina 6x3 panel isopol con baño')<>2 then
+    raise exception 'Los módulos no quedaron amarrados a lo vendido';
+  end if;
+  failed := false;
+  begin perform public.om_production_create_modules('00000000-0000-4000-8000-0000000d9101',jsonb_build_object('route_code','B','quotation_line_id',gen_random_uuid()));
+  exception when others then failed := sqlerrm like 'Esa linea no pertenece%'; end;
+  if not failed then raise exception 'Se aceptó una línea de otra cotización'; end if;
   failed := false;
   begin perform public.om_production_create_modules('00000000-0000-4000-8000-0000000d9101',jsonb_build_object('route_code','D','has_bathroom',true));
   exception when others then failed := sqlerrm like 'Este tipo de modulo no lleva bano%'; end;

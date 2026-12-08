@@ -134,6 +134,18 @@ export async function loadProjectModules(supabase: Supabase, unitId: string, pro
   return withSummaries(supabase, (data ?? []) as ProductionModule[], unitId);
 }
 
+export type SoldLine = { id: string; line_position: number; description: string; quantity: number; modules_created: number };
+
+/** Lo vendido en la cotización del proyecto (vacío si el proyecto se creó sin cotización). */
+export async function loadProjectSoldLines(supabase: Supabase, projectId: string): Promise<SoldLine[]> {
+  const { data, error } = await supabase.rpc("om_production_project_lines", { p_project: projectId });
+  if (error) {
+    console.error("[production] líneas vendidas", error.message);
+    return [];
+  }
+  return ((data ?? []) as SoldLine[]).map((l) => ({ ...l, quantity: Number(l.quantity), modules_created: Number(l.modules_created) }));
+}
+
 /** Módulos activos de la unidad (los anulados no aparecen). */
 export async function loadActiveModules(supabase: Supabase, unitId: string) {
   const { data } = await supabase

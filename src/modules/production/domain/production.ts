@@ -262,3 +262,26 @@ export function productionErrorMessage(message: string): string {
   ];
   return map.find(([re]) => re.test(message))?.[1] ?? "No se pudo completar la acción. Intenta nuevamente.";
 }
+
+/**
+ * Sugiere el tipo de fabricación a partir de lo escrito en la cotización
+ * («acanalada» → A, «isopol» → B, «siding» → C, «bodega» → D) y si lleva baño.
+ * Es solo una sugerencia: la persona la confirma o la corrige.
+ */
+export function suggestRoute(description: string): { code: "A" | "B" | "C" | "D" | null; bathroom: boolean } {
+  const text = description
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+  const code = /\bbodega/.test(text)
+    ? "D"
+    : /isopol|panel\s+sip|termopanel/.test(text)
+      ? "B"
+      : /siding/.test(text)
+        ? "C"
+        : /acanalad|zinc|plancha/.test(text)
+          ? "A"
+          : null;
+  const bathroom = code !== "D" && /\bbano|\bwc\b|sanitari/.test(text) && !/sin\s+bano/.test(text);
+  return { code, bathroom };
+}

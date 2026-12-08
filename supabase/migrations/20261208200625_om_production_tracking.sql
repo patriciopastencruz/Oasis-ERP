@@ -82,6 +82,9 @@ create table public.om_production_modules(
  module_number int not null check(module_number between 1 and 999),
  code text not null,
  label text check(label is null or char_length(label)<=80),
+ -- Lo vendido que se está fabricando (línea de la cotización del proyecto) y su descripción al crear el módulo.
+ quotation_line_id uuid references public.om_quotation_lines(id) on delete set null,
+ sold_description text check(sold_description is null or char_length(sold_description)<=500),
  route_id uuid not null references public.om_production_routes(id),
  route_name text not null,
  has_bathroom boolean not null default false,
@@ -101,6 +104,7 @@ create unique index om_production_modules_token_idx on public.om_production_modu
 create index om_production_modules_unit_idx on public.om_production_modules(company_id,business_unit_id,status,created_at desc);
 create index om_production_modules_project_idx on public.om_production_modules(project_id);
 create index om_production_modules_route_idx on public.om_production_modules(route_id);
+create index om_production_modules_line_idx on public.om_production_modules(quotation_line_id) where quotation_line_id is not null;
 
 create table public.om_production_stages(
  id uuid primary key default gen_random_uuid(),
@@ -276,6 +280,7 @@ declare me uuid:=auth.uid(); u public.business_units; pr public.om_projects; rt 
  v_qty int:=coalesce(nullif(p_payload->>'quantity','')::int,1);
  v_bath boolean:=coalesce((p_payload->>'has_bathroom')::boolean,false);
  v_label text:=left(nullif(btrim(coalesce(p_payload->>'label','')),''),80);
+ v_line uuid:=nullif(p_payload->>'quotation_line_id','')::uuid; ln public.om_quotation_lines;
  v_next int; mid uuid; i int;
 begin
  if me is null or not public.has_permission('production.manage') then raise exception 'Sin autorizacion'; end if;
@@ -286,6 +291,11 @@ begin
  select * into rt from public.om_production_routes where business_unit_id=u.id and code=upper(coalesce(p_payload->>'route_code','')) and kind='module' and active;
  if rt.id is null then raise exception 'Elige el tipo de modulo'; end if;
  if v_qty not between 1 and 20 then raise exception 'Se pueden crear entre 1 y 20 modulos a la vez'; end if;
+ if v_line is not null then
+  select * into ln from public.om_quotation_lines where id=v_line;
+  if ln.id is null or pr.quotation_id is null or ln.quotation_id<>pr.quotation_id then raise exception 'Esa linea no pertenece a la cotizacion del proyecto'; end if;
+  v_label:=coalesce(v_label,left(btrim(ln.description),80));
+ end if;
  if v_bath and not rt.allows_bathroom then raise exception 'Este tipo de modulo no lleva bano'; end if;
  if v_bath then
   select * into bath from public.om_production_routes where business_unit_id=u.id and code='BANO' and active;
@@ -293,8 +303,8 @@ begin
  end if;
  select coalesce(max(module_number),0)+1 into v_next from public.om_production_modules where project_id=pr.id;
  for i in 1..v_qty loop
-  insert into public.om_production_modules(company_id,business_unit_id,project_id,project_number,project_name,module_number,code,label,route_id,route_name,has_bathroom,created_by)
-  values(u.company_id,u.id,pr.id,pr.project_number,pr.name,v_next,coalesce(pr.project_number,'PRY')||'-M'||v_next,v_label,rt.id,rt.name,v_bath,me)
+  insert into public.om_production_modules(company_id,business_unit_id,project_id,project_number,project_name,module_number,code,label,quotation_line_id,sold_description,route_id,route_name,has_bathroom,created_by)
+  values(u.company_id,u.id,pr.id,pr.project_number,pr.name,v_next,coalesce(pr.project_number,'PRY')||'-M'||v_next,v_label,ln.id,left(btrim(ln.description),500),rt.id,rt.name,v_bath,me)
   returning id into mid;
   insert into public.om_production_stages(company_id,business_unit_id,module_id,position,name,standard_days,source,created_by)
   select u.company_id,u.id,mid,rs.position,rs.name,rs.standard_days,'route',me
@@ -307,6 +317,20 @@ begin
   v_next:=v_next+1;
  end loop;
  return v_qty;
+end $$;
+
+-- Lo vendido en la cotización del proyecto y cuántos módulos activos ya se crearon por cada línea.
+create function public.om_production_project_lines(p_project uuid) returns table(id uuid,line_position int,description text,quantity numeric,modules_created int)
+language plpgsql stable security definer set search_path='' as $$
+declare u public.business_units; pr public.om_projects;
+begin
+ if not(public.has_permission('production.manage') or public.has_permission('production.view')) then raise exception 'Sin autorizacion'; end if;
+ u:=public.om_supply_unit();
+ select * into pr from public.om_projects p where p.id=p_project and p.business_unit_id=u.id and p.deleted_at is null;
+ if pr.id is null or pr.quotation_id is null then return; end if;
+ return query select l.id,l.position,l.description,l.quantity,
+  (select count(*)::int from public.om_production_modules m where m.quotation_line_id=l.id and m.status='active')
+ from public.om_quotation_lines l where l.quotation_id=pr.quotation_id order by l.position;
 end $$;
 
 -- Trabajo adicional pedido por el cliente (radier, terraza, etc.): se agrega al final con su plazo estimado.
@@ -452,11 +476,11 @@ begin
  return nid;
 end $$;
 
-revoke execute on function public.om_production_create_modules(uuid,jsonb),public.om_production_add_extra_stage(uuid,text,numeric),
+revoke execute on function public.om_production_project_lines(uuid),public.om_production_create_modules(uuid,jsonb),public.om_production_add_extra_stage(uuid,text,numeric),
  public.om_production_cancel_module(uuid,text),public.om_production_set_holiday(date,text,boolean),
  public.om_production_act(text,uuid,text,jsonb),public.om_production_correct_event(uuid,timestamptz,text)
  from public,anon;
-grant execute on function public.om_production_create_modules(uuid,jsonb),public.om_production_add_extra_stage(uuid,text,numeric),
+grant execute on function public.om_production_project_lines(uuid),public.om_production_create_modules(uuid,jsonb),public.om_production_add_extra_stage(uuid,text,numeric),
  public.om_production_cancel_module(uuid,text),public.om_production_set_holiday(date,text,boolean),
  public.om_production_act(text,uuid,text,jsonb),public.om_production_correct_event(uuid,timestamptz,text)
  to authenticated;

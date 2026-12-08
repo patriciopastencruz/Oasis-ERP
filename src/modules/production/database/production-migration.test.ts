@@ -48,6 +48,12 @@ describe("control de producción de Oasis Modulares", () => {
     expect(sql).not.toMatch(/p_payload->>'occurred_at'/);
   });
 
+  it("los módulos se amarran a lo vendido en la cotización del propio proyecto", () => {
+    expect(sql).toContain("quotation_line_id uuid references public.om_quotation_lines(id) on delete set null");
+    expect(sql).toContain("ln.quotation_id<>pr.quotation_id then raise exception 'Esa linea no pertenece a la cotizacion del proyecto'");
+    expect(sql).toContain("create function public.om_production_project_lines(p_project uuid)");
+  });
+
   it("solo se detiene por material, clima o ausencia, con explicación", () => {
     expect(sql).toContain("reason is null or reason in('material','clima','ausencia')");
     expect(sql).toContain("Explica la detencion");
@@ -63,6 +69,6 @@ describe("control de producción de Oasis Modulares", () => {
     expect(sql).toContain(
       "revoke execute on function public.om_production_stage_status(uuid),public.om_production_current_stage(uuid) from public,anon,authenticated;",
     );
-    expect(sql.match(/security definer set search_path=''/g)?.length).toBe(9);
+    expect(sql.match(/security definer set search_path=''/g)?.length).toBe(10);
   });
 });

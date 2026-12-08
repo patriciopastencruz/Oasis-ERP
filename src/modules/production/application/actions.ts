@@ -73,7 +73,11 @@ export async function createModulesAction(form: FormData) {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.rpc("om_production_create_modules", {
     p_project: projectId.data,
-    p_payload: { ...parsed.data, has_bathroom: form.get("has_bathroom") === "on" },
+    p_payload: {
+      ...parsed.data,
+      has_bathroom: form.get("has_bathroom") === "on",
+      quotation_line_id: uuid.safeParse(form.get("quotation_line_id")).success ? String(form.get("quotation_line_id")) : null,
+    },
   });
   if (error) fail(back, error);
   revalidatePath(`/sales/projects/${projectId.data}`);

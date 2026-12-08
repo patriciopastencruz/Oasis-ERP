@@ -82,3 +82,14 @@ describe("etapas de producción", () => {
     expect(availableActions("observed", { work: true, approve: true }, true)).toEqual(["start"]);
   });
 });
+
+describe("sugerencia de tipo desde la cotización", () => {
+  it("reconoce el revestimiento y el baño en el texto vendido", async () => {
+    const { suggestRoute } = await import("./production");
+    expect(suggestRoute("Módulo oficina 6x3 plancha acanalada con baño")).toEqual({ code: "A", bathroom: true });
+    expect(suggestRoute("Modulo habitacional panel ISOPOL")).toEqual({ code: "B", bathroom: false });
+    expect(suggestRoute("Módulo con siding, sin baño")).toEqual({ code: "C", bathroom: false });
+    expect(suggestRoute("Bodega 3x2 con baño")).toEqual({ code: "D", bathroom: false });
+    expect(suggestRoute("Radier 20 m2")).toEqual({ code: null, bathroom: false });
+  });
+});
