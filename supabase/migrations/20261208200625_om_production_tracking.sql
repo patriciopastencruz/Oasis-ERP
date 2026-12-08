@@ -496,7 +496,8 @@ begin
  values(u.company_id,u.id,m.id,st.id,p_action,me,nullif(me_name,''),v_reason,v_comment);
 
  if p_action='finish' then
-  perform public.om_supply_notify(u,'production.approve',me,'production.stage_finished','Etapa terminada: falta V°B°',
+  -- Termina en .review_assigned: el encargado también recibe correo para dar el V°B°.
+  perform public.om_supply_notify(u,'production.approve',me,'production.stage_finished.review_assigned','Etapa terminada, falta V°B°: '||m.code,
    coalesce(nullif(me_name,''),'Un operador')||' terminó «'||st.name||'» del módulo '||m.code||' ('||m.project_name||'). Revísala y da el V°B°.',
    'om_production_module',m.id);
  elsif p_action='stop' then
