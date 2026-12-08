@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Panel } from "@/components/ui/page";
 import { inputClass } from "@/modules/sales/ui";
 import { createModulesAction } from "@/modules/production/application/actions";
-import { loadProjectModules, loadProjectSoldLines, loadRoutes, type Route } from "@/modules/production/application/queries";
+import { loadOperators, loadProjectModules, loadProjectSoldLines, loadRoutes, type Route } from "@/modules/production/application/queries";
+import { AssignOperators } from "./assign-operators";
 import { suggestRoute } from "@/modules/production/domain/production";
 import { formatHours, HOURS_PER_WORKDAY } from "@/modules/production/domain/working-time";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -13,12 +14,14 @@ export async function ProjectProductionPanel({
   projectId,
   unitId,
   canManage,
+  canAssign,
   canSee,
   projectOpen,
 }: {
   projectId: string;
   unitId: string;
   canManage: boolean;
+  canAssign: boolean;
   canSee: boolean;
   projectOpen: boolean;
 }) {
@@ -30,10 +33,11 @@ export async function ProjectProductionPanel({
     );
   }
   const supabase = await createSupabaseServerClient();
-  const [modules, routes, soldLines] = await Promise.all([
+  const [modules, routes, soldLines, operators] = await Promise.all([
     loadProjectModules(supabase, unitId, projectId),
     loadRoutes(supabase, unitId),
     canManage ? loadProjectSoldLines(supabase, projectId) : Promise.resolve([]),
+    canAssign ? loadOperators(supabase) : Promise.resolve([]),
   ]);
   const moduleRoutes = routes.filter((r) => r.kind === "module");
   const active = modules.filter((m) => m.status === "active");
@@ -60,14 +64,15 @@ export async function ProjectProductionPanel({
           )}
         </div>
         {modules.length === 0 ? (
-          <p className="mt-4 text-sm text-[#5c6f85]">Este proyecto aún no tiene módulos en producción.</p>
+          <p className="mt-4 text-sm text-[#5c6f85]">Este proyecto aún no tiene módulos en producción. Inicia la producción desde lo vendido y luego asigna a los operadores.</p>
         ) : (
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <table className="w-full min-w-[980px] text-left text-sm">
               <thead className="text-xs text-[#5c6f85]">
                 <tr>
                   <th className="py-2">Módulo</th>
                   <th>Estado</th>
+                  <th>Operadores</th>
                   <th>Etapa en curso</th>
                   <th className="text-right">Trabajado / estándar</th>
                   <th>Avance</th>
@@ -77,17 +82,27 @@ export async function ProjectProductionPanel({
               <tbody className="divide-y">
                 {modules.map((m) => (
                   <tr key={m.id}>
-                    <td className="py-2 pr-2">
-                      <Link href={`/produccion/modulos/${m.id}`} className="font-semibold text-[var(--oasis-primary)]">
+                    <td className="w-72 py-2 pr-3 align-top">
+                      <Link href={`/produccion/modulos/${m.id}`} className="whitespace-nowrap font-semibold text-[var(--oasis-primary)]">
                         {m.code}
                       </Link>
-                      {m.label && <span className="text-[#5c6f85]"> · {m.label}</span>}
+                      {m.label && <span className="line-clamp-2 text-[#5c6f85]" title={m.label}>{m.label}</span>}
                       <span className="block text-xs text-[#5c6f85]">
                         {m.route_name}
                         {m.has_bathroom ? " · con baño" : ""}
                       </span>
                     </td>
-                    <td><ModuleBadge status={m.summary.status} /></td>
+                    <td className="whitespace-nowrap pr-3"><ModuleBadge status={m.summary.status} /></td>
+                    <td className="w-64 py-2 pr-3">
+                      <AssignOperators
+                        moduleId={m.id}
+                        assignments={m.assignments}
+                        operators={operators}
+                        back={`/sales/projects/${projectId}?tab=produccion`}
+                        editable={canAssign && m.status === "active" && m.summary.status !== "done"}
+                        compact
+                      />
+                    </td>
                     <td>
                       {m.summary.current && m.status === "active" ? (
                         <span className="flex flex-col gap-1">

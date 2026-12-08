@@ -664,6 +664,7 @@ export default async function ProjectDetailPage({
           projectId={id}
           unitId={unit.id}
           canManage={ctx.permissions.has("production.manage")}
+          canAssign={ctx.permissions.has("production.manage") || ctx.permissions.has("production.approve")}
           canSee={["production.view", "production.manage", "production.approve"].some((p) => ctx.permissions.has(p))}
           projectOpen={!isClosed}
         />

@@ -80,6 +80,22 @@ select m.qr_token as token,m.id as module_id,
 from public.om_production_modules m where m.project_id='00000000-0000-4000-8000-0000000d9101' and m.module_number=1;
 grant select on t to authenticated;
 
+-- Gerencia asigna al soldador; no se puede asignar a alguien sin permiso de producción ni repetir.
+select set_config('request.jwt.claims',format('{"sub":"%s","role":"authenticated"}',:'boss_id'),true);
+do $$
+declare failed boolean;
+begin
+  perform public.om_production_assign((select module_id from t),'00000000-0000-4000-8000-0000000d9002',false);
+  failed := false;
+  begin perform public.om_production_assign((select module_id from t),'00000000-0000-4000-8000-0000000d9002',false);
+  exception when others then failed := sqlerrm like 'Ese operador ya esta asignado%'; end;
+  if not failed then raise exception 'Se asignó dos veces al mismo operador'; end if;
+  failed := false;
+  begin perform public.om_production_assign((select module_id from t),'00000000-0000-4000-8000-0000000d9004',false);
+  exception when others then failed := sqlerrm like 'Esa persona no es operador%'; end;
+  if not failed then raise exception 'Se asignó a alguien sin permiso de producción'; end if;
+end $$;
+
 -- Un trabajador sin permiso de producción no ve ni marca nada.
 select set_config('request.jwt.claims',format('{"sub":"%s","role":"authenticated"}',:'worker_id'),true);
 do $$
@@ -98,6 +114,12 @@ do $$
 declare failed boolean;
 begin
   if (select count(*) from public.om_production_modules)<2 then raise exception 'El operador no ve los módulos'; end if;
+  if not exists(select 1 from public.om_production_assignments where profile_id='00000000-0000-4000-8000-0000000d9002' and removed_at is null) then
+    raise exception 'El operador no ve su asignación';
+  end if;
+  if not exists(select 1 from public.notifications where recipient_id='00000000-0000-4000-8000-0000000d9002' and event_key='production.module_assigned') then
+    raise exception 'No se avisó al operador asignado';
+  end if;
   failed := false;
   begin perform public.om_production_act((select token from t),(select s2 from t),'start','{}');
   exception when others then failed := sqlerrm like 'Esa etapa ya no es la etapa en curso%'; end;

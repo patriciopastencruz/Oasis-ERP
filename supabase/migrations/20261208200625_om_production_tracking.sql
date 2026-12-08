@@ -150,6 +150,24 @@ create index om_production_events_module_idx on public.om_production_events(modu
 create index om_production_events_unit_idx on public.om_production_events(company_id,business_unit_id,occurred_at desc);
 create index om_production_events_actor_idx on public.om_production_events(actor_id,occurred_at desc);
 
+-- Operadores asignados a un módulo por el administrador o el encargado. Quitar una asignación la cierra (removed_at).
+create table public.om_production_assignments(
+ id uuid primary key default gen_random_uuid(),
+ company_id uuid not null references public.companies(id),
+ business_unit_id uuid not null,
+ module_id uuid not null references public.om_production_modules(id),
+ profile_id uuid not null references public.profiles(id),
+ operator_name text,
+ assigned_by uuid not null references public.profiles(id),
+ assigned_at timestamptz not null default now(),
+ removed_by uuid references public.profiles(id),
+ removed_at timestamptz,
+ foreign key(company_id,business_unit_id) references public.business_units(company_id,id)
+);
+create unique index om_production_assignments_active_idx on public.om_production_assignments(module_id,profile_id) where removed_at is null;
+create index om_production_assignments_profile_idx on public.om_production_assignments(profile_id) where removed_at is null;
+create index om_production_assignments_unit_idx on public.om_production_assignments(company_id,business_unit_id);
+
 create trigger om_production_modules_updated_at before update on public.om_production_modules for each row execute function public.set_updated_at();
 create trigger audit_om_production_routes after insert or update on public.om_production_routes for each row execute function public.audit_row_change();
 create trigger audit_om_production_route_stages after insert or update on public.om_production_route_stages for each row execute function public.audit_row_change();
@@ -157,6 +175,7 @@ create trigger audit_om_production_holidays after insert or update or delete on 
 create trigger audit_om_production_modules after insert or update on public.om_production_modules for each row execute function public.audit_row_change();
 create trigger audit_om_production_stages after insert or update on public.om_production_stages for each row execute function public.audit_row_change();
 create trigger audit_om_production_events after insert or update on public.om_production_events for each row execute function public.audit_row_change();
+create trigger audit_om_production_assignments after insert or update on public.om_production_assignments for each row execute function public.audit_row_change();
 
 -- ---------- RLS: solo lectura para quien participa de producción en la unidad ----------
 alter table public.om_production_routes enable row level security;
@@ -165,6 +184,7 @@ alter table public.om_production_holidays enable row level security;
 alter table public.om_production_modules enable row level security;
 alter table public.om_production_stages enable row level security;
 alter table public.om_production_events enable row level security;
+alter table public.om_production_assignments enable row level security;
 
 create function public.om_production_can_read() returns boolean
 language sql stable security definer set search_path='' as $$
@@ -186,13 +206,15 @@ create policy om_production_stages_read on public.om_production_stages for selec
  using(public.can_access_unit(company_id,business_unit_id) and public.om_production_can_read());
 create policy om_production_events_read on public.om_production_events for select to authenticated
  using(public.can_access_unit(company_id,business_unit_id) and public.om_production_can_read());
+create policy om_production_assignments_read on public.om_production_assignments for select to authenticated
+ using(public.can_access_unit(company_id,business_unit_id) and public.om_production_can_read());
 
 revoke all on public.om_production_routes,public.om_production_route_stages,public.om_production_holidays,
- public.om_production_modules,public.om_production_stages,public.om_production_events from public,anon,authenticated;
+ public.om_production_modules,public.om_production_stages,public.om_production_events,public.om_production_assignments from public,anon,authenticated;
 grant select on public.om_production_routes,public.om_production_route_stages,public.om_production_holidays,
- public.om_production_modules,public.om_production_stages,public.om_production_events to authenticated;
+ public.om_production_modules,public.om_production_stages,public.om_production_events,public.om_production_assignments to authenticated;
 grant select,insert,update,delete on public.om_production_routes,public.om_production_route_stages,public.om_production_holidays,
- public.om_production_modules,public.om_production_stages,public.om_production_events to service_role;
+ public.om_production_modules,public.om_production_stages,public.om_production_events,public.om_production_assignments to service_role;
 
 -- ---------- Datos iniciales: procedimiento de fabricación y feriados ----------
 insert into public.om_production_routes(company_id,business_unit_id,code,name,kind,allows_bathroom,sort_order)
@@ -279,7 +301,7 @@ language plpgsql security definer set search_path='' as $$
 declare me uuid:=auth.uid(); u public.business_units; pr public.om_projects; rt public.om_production_routes; bath public.om_production_routes;
  v_qty int:=coalesce(nullif(p_payload->>'quantity','')::int,1);
  v_bath boolean:=coalesce((p_payload->>'has_bathroom')::boolean,false);
- v_label text:=left(nullif(btrim(coalesce(p_payload->>'label','')),''),80);
+ v_label text:=left(nullif(btrim(coalesce(p_payload->>'label','')),''),80); v_short text;
  v_line uuid:=nullif(p_payload->>'quotation_line_id','')::uuid; ln public.om_quotation_lines;
  v_next int; mid uuid; i int;
 begin
@@ -294,7 +316,10 @@ begin
  if v_line is not null then
   select * into ln from public.om_quotation_lines where id=v_line;
   if ln.id is null or pr.quotation_id is null or ln.quotation_id<>pr.quotation_id then raise exception 'Esa linea no pertenece a la cotizacion del proyecto'; end if;
-  v_label:=coalesce(v_label,left(btrim(ln.description),80));
+  -- Nombre corto: lo que va antes del «—» de la descripción, cortado en palabra completa.
+  v_short:=btrim((regexp_split_to_array(btrim(ln.description),'\s+[—–]\s+'))[1]);
+  if length(v_short)>80 then v_short:=regexp_replace(left(v_short,79),'\s+\S*$','')||'…'; end if;
+  v_label:=coalesce(v_label,nullif(v_short,''));
  end if;
  if v_bath and not rt.allows_bathroom then raise exception 'Este tipo de modulo no lleva bano'; end if;
  if v_bath then
@@ -378,6 +403,48 @@ begin
  if char_length(v_name)<2 then raise exception 'Escribe el nombre del feriado'; end if;
  insert into public.om_production_holidays(company_id,business_unit_id,holiday,name) values(u.company_id,u.id,p_day,v_name)
  on conflict(business_unit_id,holiday) do update set name=excluded.name;
+end $$;
+
+-- Operadores de la unidad que pueden marcar producción (para asignarlos a un módulo).
+create function public.om_production_operators() returns table(id uuid,name text,role_name text)
+language plpgsql stable security definer set search_path='' as $$
+declare u public.business_units;
+begin
+ if not(public.has_permission('production.manage') or public.has_permission('production.approve')) then raise exception 'Sin autorizacion'; end if;
+ u:=public.om_supply_unit();
+ return query select p.id,btrim(coalesce(p.first_name,'')||' '||coalesce(p.last_name,'')),r.name
+ from public.profiles p join public.user_business_units ubu on ubu.user_id=p.id and ubu.business_unit_id=u.id
+ join public.roles r on r.id=p.role_id
+ where p.active and p.deleted_at is null and exists(
+  select 1 from public.role_permissions rp join public.permissions k on k.id=rp.permission_id
+  where rp.role_id=p.role_id and k.key='production.work' and k.active)
+ order by (r.key='production_operator') desc,2;
+end $$;
+
+-- Asignar (o quitar) un operador a un módulo. Se avisa al operador asignado.
+create function public.om_production_assign(p_module uuid,p_profile uuid,p_remove boolean) returns void
+language plpgsql security definer set search_path='' as $$
+declare me uuid:=auth.uid(); u public.business_units; m public.om_production_modules; v_name text;
+begin
+ if me is null or not(public.has_permission('production.manage') or public.has_permission('production.approve')) then raise exception 'Sin autorizacion'; end if;
+ u:=public.om_supply_unit();
+ select * into m from public.om_production_modules where id=p_module and business_unit_id=u.id for update;
+ if m.id is null then raise exception 'Modulo no encontrado'; end if;
+ if coalesce(p_remove,false) then
+  update public.om_production_assignments set removed_at=now(),removed_by=me where module_id=m.id and profile_id=p_profile and removed_at is null;
+  return;
+ end if;
+ if m.status<>'active' then raise exception 'El modulo esta anulado'; end if;
+ if not exists(select 1 from public.om_production_operators() o where o.id=p_profile) then raise exception 'Esa persona no es operador de produccion en la unidad'; end if;
+ if exists(select 1 from public.om_production_assignments where module_id=m.id and profile_id=p_profile and removed_at is null) then
+  raise exception 'Ese operador ya esta asignado'; end if;
+ select btrim(coalesce(first_name,'')||' '||coalesce(last_name,'')) into v_name from public.profiles where id=p_profile;
+ insert into public.om_production_assignments(company_id,business_unit_id,module_id,profile_id,operator_name,assigned_by)
+ values(u.company_id,u.id,m.id,p_profile,nullif(v_name,''),me);
+ insert into public.notifications(company_id,business_unit_id,recipient_id,event_key,title,body,entity_type,entity_id,created_by)
+ values(u.company_id,u.id,p_profile,'production.module_assigned','Te asignaron un módulo',
+  'Módulo '||m.code||coalesce(' · '||m.label,'')||' ('||m.project_name||'). Ábrelo desde Producción para iniciar tu etapa.',
+  'om_production_module',m.id,me);
 end $$;
 
 -- ---------- Operador y encargado: marcas desde el QR ----------
@@ -476,11 +543,11 @@ begin
  return nid;
 end $$;
 
-revoke execute on function public.om_production_project_lines(uuid),public.om_production_create_modules(uuid,jsonb),public.om_production_add_extra_stage(uuid,text,numeric),
+revoke execute on function public.om_production_operators(),public.om_production_assign(uuid,uuid,boolean),public.om_production_project_lines(uuid),public.om_production_create_modules(uuid,jsonb),public.om_production_add_extra_stage(uuid,text,numeric),
  public.om_production_cancel_module(uuid,text),public.om_production_set_holiday(date,text,boolean),
  public.om_production_act(text,uuid,text,jsonb),public.om_production_correct_event(uuid,timestamptz,text)
  from public,anon;
-grant execute on function public.om_production_project_lines(uuid),public.om_production_create_modules(uuid,jsonb),public.om_production_add_extra_stage(uuid,text,numeric),
+grant execute on function public.om_production_operators(),public.om_production_assign(uuid,uuid,boolean),public.om_production_project_lines(uuid),public.om_production_create_modules(uuid,jsonb),public.om_production_add_extra_stage(uuid,text,numeric),
  public.om_production_cancel_module(uuid,text),public.om_production_set_holiday(date,text,boolean),
  public.om_production_act(text,uuid,text,jsonb),public.om_production_correct_event(uuid,timestamptz,text)
  to authenticated;

@@ -259,6 +259,9 @@ export function productionErrorMessage(message: string): string {
     [/trabajo adicional/, "Escribe el nombre del trabajo adicional."],
     [/duracion estimada/, "Indica la duración estimada en días (mayor que cero)."],
     [/nombre del feriado/, "Escribe el nombre del feriado."],
+    [/ya esta asignado/, "Ese operador ya está asignado a este módulo."],
+    [/no es operador de produccion/, "Esa persona no tiene el rol de operador de producción en Oasis Modulares."],
+    [/no pertenece a la cotizacion/, "Esa línea no pertenece a la cotización del proyecto."],
   ];
   return map.find(([re]) => re.test(message))?.[1] ?? "No se pudo completar la acción. Intenta nuevamente.";
 }

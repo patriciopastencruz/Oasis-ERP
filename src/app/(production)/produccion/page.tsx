@@ -1,15 +1,19 @@
 import Link from "next/link";
 import { QrCode } from "lucide-react";
 import { card, Flash, fmtEstimate, ModuleBadge, ProgressBar, StageBadge } from "@/components/production/production-ui";
-import { loadActiveModules, productionContext } from "@/modules/production/application/queries";
+import { loadActiveModules, loadMyAssignedModules, productionContext } from "@/modules/production/application/queries";
+import { STAGE_STATUS_LABEL } from "@/modules/production/domain/production";
 import { formatHours } from "@/modules/production/domain/working-time";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProductionHome({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
-  const { ctx, unit, supabase, canView, canApprove } = await productionContext();
-  const modules = await loadActiveModules(supabase, unit.id);
+  const { ctx, unit, supabase, canView, canApprove, canWork } = await productionContext();
+  const [modules, assigned] = await Promise.all([
+    loadActiveModules(supabase, unit.id),
+    canWork ? loadMyAssignedModules(supabase, unit.id, ctx.user.id) : Promise.resolve([]),
+  ]);
   const inProduction = modules.filter((m) => m.summary.status === "in_progress");
   const notStarted = modules.filter((m) => m.summary.status === "not_started");
   const seeAll = canView || canApprove;
@@ -17,7 +21,10 @@ export default async function ProductionHome({ searchParams }: { searchParams: P
   const mine = inProduction.filter((m) =>
     m.summary.current?.events.some((e) => !e.voided_at && e.actor_id === ctx.user.id),
   );
-  const list = seeAll ? inProduction : mine;
+  const assignedIds = new Set(assigned.map((m) => m.id));
+  // Lo asignado primero; luego lo que el operador tiene en curso aunque no se lo hayan asignado.
+  const myWork = [...assigned, ...mine.filter((m) => !assignedIds.has(m.id))];
+  const list = inProduction;
   const count = (status: string) => inProduction.filter((m) => m.summary.current?.status === status).length;
 
   return (
@@ -28,10 +35,52 @@ export default async function ProductionHome({ searchParams }: { searchParams: P
           <QrCode size={26} />
         </span>
         <p className="text-sm leading-6">
-          Para iniciar o terminar tu etapa, <b>escanea el QR pegado en el módulo</b> con la cámara del teléfono. Colación y descansos no se marcan:
+          Abre tu módulo desde <b>«Mis módulos asignados»</b> o <b>escanea el QR pegado en el módulo</b> con la cámara del teléfono. Colación y descansos no se marcan:
           el sistema cuenta solo la jornada (lun–vie, 9:00–19:00).
         </p>
       </section>
+
+      {canWork && (
+        <section>
+          <h2 className="mb-2 font-bold">Mis módulos asignados</h2>
+          {myWork.length === 0 && (
+            <p className={`${card} text-sm text-[#5c6f85]`}>No tienes módulos asignados. Pídele al encargado que te asigne o escanea el QR del módulo.</p>
+          )}
+          <div className="space-y-3">
+            {myWork.map((m) => {
+              const s = m.summary.current;
+              const cta =
+                s?.status === "pending" || s?.status === "observed"
+                  ? "Iniciar etapa"
+                  : s?.status === "in_progress"
+                    ? "Terminar o detener"
+                    : s?.status === "stopped"
+                      ? "Reanudar"
+                      : "Ver módulo";
+              return (
+                <div key={m.id} className={card}>
+                  <p className="truncate text-xs text-[#5c6f85]">{m.project_number ?? "Proyecto"} · {m.project_name}</p>
+                  <p className="text-lg font-bold">{m.code}{m.label ? ` · ${m.label}` : ""}</p>
+                  {s && (
+                    <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+                      <span>Etapa: {s.name}</span>
+                      <StageBadge status={s.status} />
+                    </p>
+                  )}
+                  <div className="mt-2"><ProgressBar value={m.summary.progress} /></div>
+                  <Link
+                    href={`/produccion/m/${m.qr_token}`}
+                    aria-label={`${cta} en ${m.code}${s ? ` (${STAGE_STATUS_LABEL[s.status]})` : ""}`}
+                    className="mt-3 block rounded-2xl bg-[#0b4f9c] px-4 py-3 text-center font-bold text-white"
+                  >
+                    {cta}
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {seeAll && (
         <section className="grid grid-cols-3 gap-3 text-center">
@@ -48,15 +97,16 @@ export default async function ProductionHome({ searchParams }: { searchParams: P
         </section>
       )}
 
+      {seeAll && (
       <section>
-        <h2 className="mb-2 font-bold">{seeAll ? "Módulos en producción" : "Mis módulos en curso"}</h2>
+        <h2 className="mb-2 font-bold">Módulos en producción</h2>
         {list.length === 0 && <p className={`${card} text-sm text-[#5c6f85]`}>No hay módulos en producción.</p>}
         <div className="space-y-3">
           {list.map((m) => {
             const s = m.summary.current;
             const late = s && s.workedHours > s.standardHours;
             return (
-              <Link key={m.id} href={seeAll ? `/produccion/modulos/${m.id}` : `/produccion/m/${m.qr_token}`} className={`${card} block`}>
+              <Link key={m.id} href={`/produccion/modulos/${m.id}`} className={`${card} block`}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate text-xs text-[#5c6f85]">{m.project_name}</p>
@@ -78,6 +128,7 @@ export default async function ProductionHome({ searchParams }: { searchParams: P
           })}
         </div>
       </section>
+      )}
 
       {seeAll && notStarted.length > 0 && (
         <section>

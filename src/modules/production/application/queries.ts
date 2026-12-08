@@ -86,7 +86,10 @@ export async function loadRoutes(supabase: Supabase, unitId: string): Promise<Ro
   }));
 }
 
+export type Assignment = { id: string; module_id: string; profile_id: string; operator_name: string | null; assigned_at: string };
+
 export type ModuleWithSummary = ProductionModule & {
+  assignments: Assignment[];
   stages: StageSummary[];
   summary: ReturnType<typeof summarizeModule>;
 };
@@ -95,10 +98,16 @@ export type ModuleWithSummary = ProductionModule & {
 async function withSummaries(supabase: Supabase, modules: ProductionModule[], unitId: string, now = new Date()): Promise<ModuleWithSummary[]> {
   if (!modules.length) return [];
   const ids = modules.map((m) => m.id);
-  const [{ data: stages }, { data: events }, holidayRows] = await Promise.all([
+  const [{ data: stages }, { data: events }, holidayRows, { data: assignments }] = await Promise.all([
     supabase.from("om_production_stages").select("id,module_id,position,name,standard_days,source").in("module_id", ids).order("position"),
     supabase.from("om_production_events").select(EVENT_SELECT).in("module_id", ids).order("occurred_at").order("seq"),
     loadHolidays(supabase, unitId),
+    supabase
+      .from("om_production_assignments")
+      .select("id,module_id,profile_id,operator_name,assigned_at")
+      .in("module_id", ids)
+      .is("removed_at", null)
+      .order("assigned_at"),
   ]);
   const holidays = new Set(holidayRows.map((h) => h.holiday));
   return modules.map((m) => {
@@ -107,7 +116,8 @@ async function withSummaries(supabase: Supabase, modules: ProductionModule[], un
       .map((s) => ({ id: s.id, position: s.position, name: s.name, standard_days: Number(s.standard_days), source: s.source }));
     const ev = (events ?? []).filter((e) => e.module_id === m.id) as unknown as ProductionEvent[];
     const summaries = summarizeStages(own, ev, holidays, now);
-    return { ...m, stages: summaries, summary: summarizeModule(summaries, m.status === "cancelled", holidays, now) };
+    const assigned = ((assignments ?? []) as Assignment[]).filter((a) => a.module_id === m.id);
+    return { ...m, assignments: assigned, stages: summaries, summary: summarizeModule(summaries, m.status === "cancelled", holidays, now) };
   });
 }
 
@@ -156,4 +166,36 @@ export async function loadActiveModules(supabase: Supabase, unitId: string) {
     .order("created_at", { ascending: false })
     .limit(200);
   return withSummaries(supabase, (data ?? []) as ProductionModule[], unitId);
+}
+
+export type Operator = { id: string; name: string; role_name: string };
+
+/** Personas de la unidad que pueden marcar producción (solo para quien asigna). */
+export async function loadOperators(supabase: Supabase): Promise<Operator[]> {
+  const { data, error } = await supabase.rpc("om_production_operators");
+  if (error) {
+    console.error("[production] operadores", error.message);
+    return [];
+  }
+  return (data ?? []) as Operator[];
+}
+
+/** Módulos activos asignados a la persona (los terminados no aparecen). */
+export async function loadMyAssignedModules(supabase: Supabase, unitId: string, profileId: string) {
+  const { data: rows } = await supabase
+    .from("om_production_assignments")
+    .select("module_id")
+    .eq("profile_id", profileId)
+    .eq("business_unit_id", unitId)
+    .is("removed_at", null);
+  const ids = [...new Set((rows ?? []).map((r) => r.module_id as string))];
+  if (!ids.length) return [];
+  const { data } = await supabase
+    .from("om_production_modules")
+    .select(MODULE_SELECT)
+    .in("id", ids)
+    .eq("status", "active")
+    .order("created_at");
+  const modules = await withSummaries(supabase, (data ?? []) as ProductionModule[], unitId);
+  return modules.filter((m) => m.summary.status !== "done");
 }

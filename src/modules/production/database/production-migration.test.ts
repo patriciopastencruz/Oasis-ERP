@@ -10,6 +10,7 @@ const TABLES = [
   "om_production_modules",
   "om_production_stages",
   "om_production_events",
+  "om_production_assignments",
 ];
 
 describe("control de producción de Oasis Modulares", () => {
@@ -27,9 +28,9 @@ describe("control de producción de Oasis Modulares", () => {
       expect(sql).toContain(`alter table public.${table} enable row level security;`);
       expect(sql).toMatch(new RegExp(`create trigger audit_${table} after insert or update`));
     }
-    expect(sql.match(/foreign key\(company_id,business_unit_id\) references public\.business_units\(company_id,id\)/g)?.length).toBe(6);
+    expect(sql.match(/foreign key\(company_id,business_unit_id\) references public\.business_units\(company_id,id\)/g)?.length).toBe(7);
     expect(sql).not.toMatch(/grant (insert|update|delete)[^;]*to authenticated/);
-    expect(sql.match(/public\.can_access_unit\(company_id,business_unit_id\) and public\.om_production_can_read\(\)/g)?.length).toBe(6);
+    expect(sql.match(/public\.can_access_unit\(company_id,business_unit_id\) and public\.om_production_can_read\(\)/g)?.length).toBe(7);
   });
 
   it("carga los tiempos del procedimiento de fabricación", () => {
@@ -51,7 +52,15 @@ describe("control de producción de Oasis Modulares", () => {
   it("los módulos se amarran a lo vendido en la cotización del propio proyecto", () => {
     expect(sql).toContain("quotation_line_id uuid references public.om_quotation_lines(id) on delete set null");
     expect(sql).toContain("ln.quotation_id<>pr.quotation_id then raise exception 'Esa linea no pertenece a la cotizacion del proyecto'");
+    expect(sql).toContain("v_short:=btrim((regexp_split_to_array(btrim(ln.description),'\\s+[—–]\\s+'))[1]);");
     expect(sql).toContain("create function public.om_production_project_lines(p_project uuid)");
+  });
+
+  it("solo se asigna a operadores de producción y se avisa al asignado", () => {
+    expect(sql).toContain("k.key='production.work'");
+    expect(sql).toContain("Esa persona no es operador de produccion en la unidad");
+    expect(sql).toContain("'production.module_assigned','Te asignaron un módulo'");
+    expect(sql).toContain("set removed_at=now(),removed_by=me");
   });
 
   it("solo se detiene por material, clima o ausencia, con explicación", () => {
@@ -69,6 +78,6 @@ describe("control de producción de Oasis Modulares", () => {
     expect(sql).toContain(
       "revoke execute on function public.om_production_stage_status(uuid),public.om_production_current_stage(uuid) from public,anon,authenticated;",
     );
-    expect(sql.match(/security definer set search_path=''/g)?.length).toBe(10);
+    expect(sql.match(/security definer set search_path=''/g)?.length).toBe(12);
   });
 });

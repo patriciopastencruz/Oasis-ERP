@@ -139,6 +139,23 @@ export async function correctEventAction(form: FormData) {
   go(back, "success", "Hora corregida. La marca original quedó registrada como anulada.");
 }
 
+/** Asigna o quita un operador de un módulo. Vuelve a la pantalla desde donde se hizo. */
+export async function assignOperatorAction(form: FormData) {
+  await productionContext(PRODUCTION_MANAGE, PRODUCTION_APPROVE);
+  const moduleId = uuid.safeParse(form.get("module_id"));
+  const profileId = uuid.safeParse(form.get("profile_id"));
+  const rawBack = String(form.get("back") ?? "");
+  const back = /^\/(produccion|sales\/projects)\/[\w\-/?=&]*$/.test(rawBack) ? rawBack : "/produccion";
+  if (!moduleId.success || !profileId.success) go(back, "error", "Elige el operador.");
+  const remove = form.get("remove") === "1";
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("om_production_assign", { p_module: moduleId.data, p_profile: profileId.data, p_remove: remove });
+  if (error) fail(back, error);
+  revalidatePath("/produccion", "layout");
+  revalidatePath("/sales/projects", "layout");
+  go(back, "success", remove ? "Operador quitado del módulo." : "Operador asignado. Ya ve el módulo en su teléfono.");
+}
+
 export async function setHolidayAction(form: FormData) {
   await productionContext(PRODUCTION_MANAGE);
   const back = "/produccion/configuracion";

@@ -45,7 +45,7 @@ export function notificationActionPath(
     case "om_supply_purchase_list":
       return `/supply/lists/${entityId}`;
     case "om_production_module":
-      return `/produccion/modulos/${entityId}`;
+      return eventKey === "production.module_assigned" ? "/produccion" : `/produccion/modulos/${entityId}`;
     case "lodging_closing_authorization":
       return "/lodging/closing/authorizations";
     default:

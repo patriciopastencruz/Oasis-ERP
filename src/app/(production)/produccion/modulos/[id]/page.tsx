@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { card, field, Flash, fmtDateTime, fmtEstimate, ModuleBadge, ProgressBar, StageBadge, toLocalInput } from "@/components/production/production-ui";
 import { addExtraStageAction, cancelModuleAction, correctEventAction } from "@/modules/production/application/actions";
-import { loadModule, productionContext } from "@/modules/production/application/queries";
+import { loadModule, loadOperators, productionContext } from "@/modules/production/application/queries";
+import { AssignOperators } from "@/components/production/assign-operators";
 import { EVENT_LABEL, STOP_REASONS } from "@/modules/production/domain/production";
 import { formatHours } from "@/modules/production/domain/working-time";
 
@@ -26,6 +27,7 @@ export default async function ModuleDetailPage({
   const { summary } = mod;
   const active = mod.status === "active";
   const canCorrect = canApprove || canManage;
+  const operators = canCorrect ? await loadOperators(supabase) : [];
 
   return (
     <div className="space-y-4">
@@ -69,6 +71,18 @@ export default async function ModuleDetailPage({
           )}
         </div>
         {mod.status === "cancelled" && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">Anulado: {mod.cancel_reason}</p>}
+      </section>
+
+      <section className={card}>
+        <h2 className="font-bold">Operadores asignados</h2>
+        <p className="mb-2 text-xs text-[#5c6f85]">Los operadores asignados ven este módulo al entrar a Producción en su teléfono.</p>
+        <AssignOperators
+          moduleId={mod.id}
+          assignments={mod.assignments}
+          operators={operators}
+          back={`/produccion/modulos/${mod.id}`}
+          editable={canCorrect && active && summary.status !== "done"}
+        />
       </section>
 
       <section className={`${card} overflow-x-auto`}>
