@@ -42,7 +42,7 @@ const nextConfig: NextConfig = {
           {
             key: "Content-Security-Policy",
             value:
-              "frame-ancestors 'self' https://hostaloasiscalama.cl https://www.hostaloasiscalama.cl https://patriciopastencruz.github.io",
+              "frame-ancestors 'self' https://hostaloasiscalama.cl https://www.hostaloasiscalama.cl https://uruguay.hostaloasiscalama.cl https://patriciopastencruz.github.io",
           },
         ],
       },
