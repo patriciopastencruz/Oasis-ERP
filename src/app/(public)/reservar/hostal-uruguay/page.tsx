@@ -20,7 +20,7 @@ export const revalidate = 0;
 
 const BANK_ACCOUNT = {
   bank: "Banco de Chile",
-  accountType: "Cuenta FAN Emprende",
+  accountType: "Cuenta vista",
   accountNumber: "155425344",
   rut: "78.271.136-9",
   holder: "OASIS Atacama SpA",
