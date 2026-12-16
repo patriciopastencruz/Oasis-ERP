@@ -17,36 +17,39 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requirePermission } from "@/modules/platform/auth/application/session";
 import { dispatchApprovalEmails } from "@/lib/notifications/approval-email";
-import { nights, totalForStay } from "../domain/reservations";
+import { nights, rateForGuests, totalForStay } from "../domain/reservations";
+import {
+  PUBLIC_UNITS,
+  parsePublicUnitSlug,
+  type PublicUnitSlug,
+} from "../domain/public-units";
 import { santiagoToday } from "../domain/daily-closing";
 import { detectedMime } from "../domain/receipts";
 import { reviewAndSavePaymentReceipt } from "./receipt-ai-review";
-
-const PUBLIC_UNIT_CODE = "HU";
 
 function go(path: string, key: "success" | "error", message: string): never {
   const separator = path.includes("?") ? "&" : "?";
   redirect(`${path}${separator}${key}=${encodeURIComponent(message)}`);
 }
 
-async function resolvePublicUnit() {
+async function resolvePublicUnit(slug: PublicUnitSlug) {
   const db = createSupabaseAdminClient();
   const { data: unit } = await db
     .from("business_units")
     .select("id,company_id,name")
-    .eq("code", PUBLIC_UNIT_CODE)
+    .eq("code", PUBLIC_UNITS[slug].code)
     .is("deleted_at", null)
     .maybeSingle();
   return unit;
 }
 
-export async function publicLodgingRooms() {
-  const unit = await resolvePublicUnit();
+export async function publicLodgingRooms(slug: PublicUnitSlug = "hostal-uruguay") {
+  const unit = await resolvePublicUnit(parsePublicUnitSlug(slug));
   if (!unit) return { unit: null, rooms: [] as never[] };
   const db = createSupabaseAdminClient();
   const { data: rooms, error } = await db
     .from("lodging_rooms")
-    .select("id,code,name,capacity,base_rate")
+    .select("id,code,name,capacity,base_rate,rates_by_guests")
     .eq("business_unit_id", unit.id)
     .eq("active", true)
     .not("status", "in", '("maintenance","out_of_service")')
@@ -61,10 +64,13 @@ export async function publicLodgingRooms() {
 // enviado por el cliente) y usa el mismo criterio que el exclusion
 // constraint de lodging_reservations: todo status salvo cancelled/conflict
 // retiene la fecha.
-export async function getRoomBookedRangesAction(roomId: string) {
+export async function getRoomBookedRangesAction(
+  roomId: string,
+  slug: PublicUnitSlug = "hostal-uruguay",
+) {
   const parsed = z.string().uuid().safeParse(roomId);
   if (!parsed.success) return [];
-  const unit = await resolvePublicUnit();
+  const unit = await resolvePublicUnit(parsePublicUnitSlug(slug));
   if (!unit) return [];
   const db = createSupabaseAdminClient();
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -111,11 +117,13 @@ const requestSchema = z.object({
   website: z.string().optional().default(""),
 });
 
-const RETURN_PATH = "/reservar/hostal-uruguay";
-
 const PUBLIC_MAX_NIGHTS = 30;
 
 export async function submitPublicLodgingRequestAction(form: FormData) {
+  // Cada hostal tiene su propia página de reserva (/reservar/<slug>); el
+  // formulario envía el slug y se valida contra la lista permitida.
+  const slug = parsePublicUnitSlug(form.get("unit_slug"));
+  const RETURN_PATH = `/reservar/${slug}`;
   const parsed = requestSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) go(RETURN_PATH, "error", parsed.error.issues[0].message);
   const data = parsed.data;
@@ -130,14 +138,14 @@ export async function submitPublicLodgingRequestAction(form: FormData) {
   if (!mime)
     go(RETURN_PATH, "error", "Formato no permitido. Use PDF, JPG, PNG o WEBP.");
 
-  const unit = await resolvePublicUnit();
+  const unit = await resolvePublicUnit(slug);
   if (!unit)
     go(RETURN_PATH, "error", "El hostal no está disponible por ahora.");
 
   const db = createSupabaseAdminClient();
   const { data: room } = await db
     .from("lodging_rooms")
-    .select("id,base_rate,capacity")
+    .select("id,base_rate,capacity,rates_by_guests")
     .eq("id", data.room_id)
     .eq("business_unit_id", unit.id)
     .eq("active", true)
@@ -145,12 +153,16 @@ export async function submitPublicLodgingRequestAction(form: FormData) {
   if (!room)
     go(RETURN_PATH, "error", "La habitación seleccionada no está disponible.");
 
+  // Tarifa por noche según la cantidad de personas (rates_by_guests); sin
+  // tarifas por persona se usa la tarifa base de la habitación.
+  const nightlyRate = rateForGuests(room, data.guest_count);
+
   let total: number;
   try {
     total = totalForStay({
       checkIn: data.check_in,
       checkOut: data.check_out,
-      nightlyRate: Number(room.base_rate),
+      nightlyRate,
     });
   } catch (e) {
     go(
@@ -216,7 +228,7 @@ export async function submitPublicLodgingRequestAction(form: FormData) {
       check_in: data.check_in,
       check_out: data.check_out,
       guest_count: data.guest_count,
-      nightly_rate: room.base_rate,
+      nightly_rate: nightlyRate,
       total_value: total,
       notes: "Solicitud enviada desde el sitio web.",
     })
