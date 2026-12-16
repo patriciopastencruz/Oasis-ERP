@@ -27,22 +27,22 @@ const nextConfig: NextConfig = {
     ];
     return [
       // Todo el ERP sigue sin poder embeberse (anti-clickjacking), salvo el
-      // formulario público de reservas de abajo.
+      // formularios públicos de reservas de abajo (Atacama y Campestre).
       {
-        source: "/((?!reservar/hostal-uruguay).*)",
+        source: "/((?!reservar/(?:hostal-uruguay|hostal-oasis-campestre)).*)",
         headers: [...common, { key: "X-Frame-Options", value: "DENY" }],
       },
       // El formulario público de reservas se muestra dentro del sitio del
       // hostal (ventana emergente). Solo ese sitio puede embeberlo; para
       // agregar un dominio propio, súmalo a frame-ancestors.
       {
-        source: "/reservar/hostal-uruguay/:path*",
+        source: "/reservar/:unit(hostal-uruguay|hostal-oasis-campestre)/:path*",
         headers: [
           ...common,
           {
             key: "Content-Security-Policy",
             value:
-              "frame-ancestors 'self' https://hostaloasiscalama.cl https://www.hostaloasiscalama.cl https://uruguay.hostaloasiscalama.cl https://patriciopastencruz.github.io",
+              "frame-ancestors 'self' https://hostaloasiscalama.cl https://www.hostaloasiscalama.cl https://uruguay.hostaloasiscalama.cl https://campestre.hostaloasiscalama.cl https://patriciopastencruz.github.io",
           },
         ],
       },

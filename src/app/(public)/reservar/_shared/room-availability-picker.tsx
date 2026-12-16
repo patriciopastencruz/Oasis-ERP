@@ -5,6 +5,8 @@ import { DayPicker, type DateRange } from "react-day-picker";
 import { es } from "react-day-picker/locale";
 import "react-day-picker/style.css";
 import { getRoomBookedRangesAction } from "@/modules/lodging/application/public-actions";
+import { rateForGuests, type RatesByGuests } from "@/modules/lodging/domain/reservations";
+import type { PublicUnitSlug } from "@/modules/lodging/domain/public-units";
 
 // No se importa clp desde application/queries.ts: ese módulo depende de
 // next/headers (solo servidor) y rompería el bundle de este componente
@@ -21,7 +23,21 @@ type Room = {
   name: string;
   capacity: number;
   base_rate: number | string;
+  rates_by_guests?: RatesByGuests;
 };
+
+// "$23.000 · 1 persona / $29.000 · 2 personas" cuando la habitación tiene
+// tarifas por cantidad de personas; si no, el precio base por noche.
+function rateLabel(r: Room) {
+  const entries = Object.entries(r.rates_by_guests ?? {})
+    .map(([g, v]) => [Number(g), Number(v)] as const)
+    .filter(([g, v]) => g > 0 && v > 0)
+    .sort((a, b) => a[0] - b[0]);
+  if (entries.length === 0) return `${clp.format(Number(r.base_rate))} / noche`;
+  return entries
+    .map(([g, v]) => `${clp.format(v)} (${g} ${g === 1 ? "persona" : "personas"})`)
+    .join(" · ");
+}
 
 function toISODate(d: Date) {
   const y = d.getFullYear();
@@ -46,9 +62,11 @@ const label = "text-sm font-medium text-[#3a2f26]";
 export function RoomAvailabilityPicker({
   rooms,
   defaultRoomId,
+  unitSlug,
 }: {
   rooms: Room[];
   defaultRoomId?: string;
+  unitSlug: PublicUnitSlug;
 }) {
   const [roomId, setRoomId] = useState(defaultRoomId ?? rooms[0]?.id ?? "");
   const [range, setRange] = useState<DateRange | undefined>();
@@ -58,7 +76,7 @@ export function RoomAvailabilityPicker({
 
   function loadAvailability(id: string) {
     startTransition(async () => {
-      const booked = await getRoomBookedRangesAction(id);
+      const booked = await getRoomBookedRangesAction(id, unitSlug);
       // check_out es la fecha de salida (la pieza vuelve a estar libre ese
       // día); se deshabilita hasta la noche anterior, no el día de salida.
       setBookedRanges(
@@ -92,7 +110,9 @@ export function RoomAvailabilityPicker({
     range?.from && range?.to
       ? Math.round((range.to.getTime() - range.from.getTime()) / 86_400_000)
       : 0;
-  const total = selectedRoom ? nights * Number(selectedRoom.base_rate) : 0;
+  // Misma regla que el servidor al guardar la solicitud: tarifa según personas.
+  const nightlyRate = selectedRoom ? rateForGuests(selectedRoom, guestCount) : 0;
+  const total = nights * nightlyRate;
 
   return (
     <div>
@@ -106,8 +126,9 @@ export function RoomAvailabilityPicker({
         >
           {rooms.map((r) => (
             <option key={r.id} value={r.id}>
-              {r.name} · {clp.format(Number(r.base_rate))} / noche ·{" "}
-              {r.capacity} {r.capacity === 1 ? "persona" : "personas"}
+              {r.name} · {rateLabel(r)}
+              {Object.keys(r.rates_by_guests ?? {}).length === 0 &&
+                ` · ${r.capacity} ${r.capacity === 1 ? "persona" : "personas"}`}
             </option>
           ))}
         </select>
