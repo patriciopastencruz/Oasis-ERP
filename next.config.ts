@@ -16,18 +16,34 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [
+    const common = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       {
-        source: "/:path*",
+        key: "Permissions-Policy",
+        value: "camera=(), microphone=(), geolocation=()",
+      },
+      { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+    ];
+    return [
+      // Todo el ERP sigue sin poder embeberse (anti-clickjacking), salvo el
+      // formulario público de reservas de abajo.
+      {
+        source: "/((?!reservar/hostal-uruguay).*)",
+        headers: [...common, { key: "X-Frame-Options", value: "DENY" }],
+      },
+      // El formulario público de reservas se muestra dentro del sitio del
+      // hostal (ventana emergente). Solo ese sitio puede embeberlo; para
+      // agregar un dominio propio, súmalo a frame-ancestors.
+      {
+        source: "/reservar/hostal-uruguay/:path*",
         headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          ...common,
           {
-            key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
+            key: "Content-Security-Policy",
+            value:
+              "frame-ancestors 'self' https://patriciopastencruz.github.io",
           },
-          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
         ],
       },
     ];

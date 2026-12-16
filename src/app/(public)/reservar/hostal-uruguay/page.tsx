@@ -38,6 +38,11 @@ export default async function ReservarHostalUruguayPage({
 }) {
   const q = await searchParams;
   const { unit, rooms } = await publicLodgingRooms();
+  // ?pieza=3 deja preseleccionada la "Pieza 3" (viene del botón de reserva
+  // de cada habitación en el sitio del hostal). Si no existe, queda la primera.
+  const defaultRoomId = rooms.find(
+    (r) => q.pieza && r.name.match(/(\d+)\s*$/)?.[1] === q.pieza.trim(),
+  )?.id;
 
   return (
     <main className="mx-auto max-w-2xl px-5 py-12">
@@ -51,8 +56,8 @@ export default async function ReservarHostalUruguayPage({
         Reserva tu estadía
       </h1>
       <p className="mt-2 text-sm text-[#6b5d4f]">
-        Elige tu habitación y fechas, transfiere el total y sube tu
-        comprobante. Confirmamos tu solicitud en las próximas horas.
+        Elige tu habitación y fechas, transfiere el total y sube tu comprobante.
+        Confirmamos tu solicitud en las próximas horas.
       </p>
 
       {q.success && (
@@ -80,9 +85,14 @@ export default async function ReservarHostalUruguayPage({
           className="mt-8 space-y-6"
         >
           <div className="rounded-2xl border border-[#e4d9c8] bg-white p-5">
-            <h2 className="font-semibold text-[#241c16]">1. Habitación y fechas</h2>
+            <h2 className="font-semibold text-[#241c16]">
+              1. Habitación y fechas
+            </h2>
             <div className="mt-4">
-              <RoomAvailabilityPicker rooms={rooms} />
+              <RoomAvailabilityPicker
+                rooms={rooms}
+                defaultRoomId={defaultRoomId}
+              />
             </div>
           </div>
 
@@ -114,7 +124,9 @@ export default async function ReservarHostalUruguayPage({
             </p>
             <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-[#faf6ef] p-4 text-sm">
               <dt className="text-[#6b5d4f]">Banco</dt>
-              <dd className="font-medium text-[#241c16]">{BANK_ACCOUNT.bank}</dd>
+              <dd className="font-medium text-[#241c16]">
+                {BANK_ACCOUNT.bank}
+              </dd>
               <dt className="text-[#6b5d4f]">Tipo de cuenta</dt>
               <dd className="font-medium text-[#241c16]">
                 {BANK_ACCOUNT.accountType}
@@ -126,9 +138,13 @@ export default async function ReservarHostalUruguayPage({
               <dt className="text-[#6b5d4f]">RUT</dt>
               <dd className="font-medium text-[#241c16]">{BANK_ACCOUNT.rut}</dd>
               <dt className="text-[#6b5d4f]">Titular</dt>
-              <dd className="font-medium text-[#241c16]">{BANK_ACCOUNT.holder}</dd>
+              <dd className="font-medium text-[#241c16]">
+                {BANK_ACCOUNT.holder}
+              </dd>
               <dt className="text-[#6b5d4f]">Email confirmación</dt>
-              <dd className="font-medium text-[#241c16]">{BANK_ACCOUNT.email}</dd>
+              <dd className="font-medium text-[#241c16]">
+                {BANK_ACCOUNT.email}
+              </dd>
             </dl>
             <label className={`${label} mt-4 block`}>
               Comprobante de transferencia
@@ -158,7 +174,12 @@ export default async function ReservarHostalUruguayPage({
           >
             <label>
               No completar este campo
-              <input name="website" type="text" tabIndex={-1} autoComplete="off" />
+              <input
+                name="website"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+              />
             </label>
           </div>
 
