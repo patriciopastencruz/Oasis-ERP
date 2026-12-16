@@ -43,8 +43,14 @@ const field =
   "mt-1 block w-full rounded-xl border border-[#e4d9c8] bg-white px-3.5 py-2.5 text-sm text-[#241c16] outline-none focus:border-[#c1652f]";
 const label = "text-sm font-medium text-[#3a2f26]";
 
-export function RoomAvailabilityPicker({ rooms }: { rooms: Room[] }) {
-  const [roomId, setRoomId] = useState(rooms[0]?.id ?? "");
+export function RoomAvailabilityPicker({
+  rooms,
+  defaultRoomId,
+}: {
+  rooms: Room[];
+  defaultRoomId?: string;
+}) {
+  const [roomId, setRoomId] = useState(defaultRoomId ?? rooms[0]?.id ?? "");
   const [range, setRange] = useState<DateRange | undefined>();
   const [bookedRanges, setBookedRanges] = useState<DateRange[]>([]);
   const [guestCount, setGuestCount] = useState(1);
