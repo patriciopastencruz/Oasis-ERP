@@ -128,6 +128,24 @@ export function RoomAvailabilityPicker({ rooms }: { rooms: Room[] }) {
             selected={range}
             onSelect={setRange}
             disabled={[{ before: today }, ...bookedRanges]}
+            modifiers={{
+              booked: (day: Date) =>
+                day >= today &&
+                bookedRanges.some(
+                  (r) => r.from && r.to && day >= r.from && day <= r.to,
+                ),
+            }}
+            // Las fechas reservadas se ven en rojo (los días pasados quedan
+            // en gris atenuado). opacity: 1 anula la atenuación de .rdp-disabled.
+            modifiersStyles={{
+              booked: {
+                opacity: 1,
+                color: "#b42318",
+                backgroundColor: "#fdeceb",
+                textDecoration: "line-through",
+                borderRadius: "50%",
+              },
+            }}
             excludeDisabled
             startMonth={today}
             endMonth={addDays(today, 300)}
@@ -135,7 +153,7 @@ export function RoomAvailabilityPicker({ rooms }: { rooms: Room[] }) {
         )}
       </div>
       <p className="mt-2 text-xs text-[#6b5d4f]">
-        Las fechas en gris ya están reservadas para esta habitación. Elige tu
+        Las fechas en rojo ya están reservadas para esta habitación. Elige tu
         entrada y salida en el calendario.
       </p>
 
