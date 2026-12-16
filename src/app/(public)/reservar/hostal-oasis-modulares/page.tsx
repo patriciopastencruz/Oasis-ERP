@@ -11,12 +11,12 @@ export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 export const revalidate = 0;
 
-// Misma empresa titular que Hostal Oasis Campestre (Oasis Modulares y
-// Construcción SpA). Si Modulares pasa a otra cuenta, cambiar solo aquí.
+// Cuenta de Oasis Modulares y Construcción SpA para Hostal Oasis Modulares
+// (distinta de la de Campestre). Si cambia, editar solo aquí.
 const BANK_ACCOUNT = {
-  bank: "Mercado Pago",
-  accountType: "Cuenta vista",
-  accountNumber: "1043453936",
+  bank: "Banco BCI / Mach",
+  accountType: "Cuenta corriente",
+  accountNumber: "70819363",
   rut: "78.271.136-9",
   holder: "Oasis Modulares y Construcción SpA",
   email: "oasismodulares@gmail.com",
