@@ -27,16 +27,16 @@ const nextConfig: NextConfig = {
     ];
     return [
       // Todo el ERP sigue sin poder embeberse (anti-clickjacking), salvo el
-      // formularios públicos de reservas de abajo (Atacama y Campestre).
+      // formularios públicos de reservas de abajo (Atacama, Campestre y Modulares).
       {
-        source: "/((?!reservar/(?:hostal-uruguay|hostal-oasis-campestre)).*)",
+        source: "/((?!reservar/(?:hostal-uruguay|hostal-oasis-campestre|hostal-oasis-modulares)).*)",
         headers: [...common, { key: "X-Frame-Options", value: "DENY" }],
       },
       // El formulario público de reservas se muestra dentro del sitio del
       // hostal (ventana emergente). Solo ese sitio puede embeberlo; para
       // agregar un dominio propio, súmalo a frame-ancestors.
       {
-        source: "/reservar/:unit(hostal-uruguay|hostal-oasis-campestre)/:path*",
+        source: "/reservar/:unit(hostal-uruguay|hostal-oasis-campestre|hostal-oasis-modulares)/:path*",
         headers: [
           ...common,
           {
