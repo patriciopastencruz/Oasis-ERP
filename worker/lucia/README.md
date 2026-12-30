@@ -21,6 +21,8 @@ WhatsApp ⇄ worker (Render) ⇄ Supabase (mensajes, cola, sesión)
   espera según el largo del texto y respeta el máximo de mensajes por minuto.
 - La sesión de WhatsApp se guarda en `lucia_wa_auth`: un reinicio no pide otro
   QR. Si se cae, se reconecta sola.
+- Si pasa 5 minutos sin WhatsApp, pide al ERP (`/api/lucia/alert`) avisar por
+  correo. Si el worker mismo está caído, avisa el cron diario del ERP.
 
 ## Puesta en marcha en Render
 

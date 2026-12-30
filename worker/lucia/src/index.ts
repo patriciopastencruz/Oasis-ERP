@@ -54,6 +54,9 @@ const admin = createClient(SUPABASE_URL, SUPABASE_SECRET_KEY, {
 
 let sock: WASocket | null = null;
 let connected = false;
+// Desde cuándo está sin WhatsApp y cuándo se pidió el último aviso por correo.
+let disconnectedAt = Date.now();
+let alertRequestedAt = 0;
 let reconnectAttempts = 0;
 let sending = false;
 // Ids de los mensajes que envía este worker: su eco "fromMe" no es del equipo.
@@ -409,6 +412,7 @@ async function connect(companyId: string) {
       void syncGroups(companyId);
     }
     if (update.connection === "close") {
+      if (connected) disconnectedAt = Date.now();
       connected = false;
       const code = (update.lastDisconnect?.error as Boom | undefined)?.output?.statusCode;
       if (code === DisconnectReason.loggedOut) {
@@ -449,6 +453,23 @@ async function connect(companyId: string) {
   });
 }
 
+/** Tras 5 minutos sin WhatsApp pide al ERP avisar por correo; el ERP decide si ya avisó. */
+async function requestDisconnectAlert() {
+  const wait = 5 * 60_000;
+  if (connected || Date.now() - disconnectedAt < wait || Date.now() - alertRequestedAt < wait) return;
+  alertRequestedAt = Date.now();
+  try {
+    const response = await fetch(`${ERP_URL}/api/lucia/alert`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${WORKER_SECRET}` },
+      body: JSON.stringify({ disconnected_since: new Date(disconnectedAt).toISOString() }),
+    });
+    if (!response.ok) logger.error({ status: response.status }, "el ERP no pudo avisar la desconexión");
+  } catch (error) {
+    logger.error({ error: String(error) }, "no se pudo pedir el aviso de desconexión");
+  }
+}
+
 async function main() {
   const { data: settings, error } = await admin.from("lucia_settings").select("company_id").limit(2);
   if (error) throw new Error(`No se pudo leer lucia_settings: ${error.message}`);
@@ -460,6 +481,7 @@ async function main() {
   await connect(companyId);
   setInterval(() => void drainOutbox(companyId), 4_000);
   setInterval(() => void setStatus(companyId, {}), 60_000);
+  setInterval(() => void requestDisconnectAlert(), 60_000);
   // Cada minuto: anula reservas pendientes cuyo plazo venció y recontacta a
   // quien no respondió en 20 minutos (la base decide a quién y qué decir).
   setInterval(() => {
