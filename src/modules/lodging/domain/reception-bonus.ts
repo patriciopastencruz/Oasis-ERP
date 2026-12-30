@@ -62,7 +62,7 @@ export type BonusInput = {
   /** % de ocupación del mes (cada día con tope) y meta. */
   occupancy: { value: number | null; goal: number | null };
   adr: { value: number | null; goal: number | null };
-  /** Último puntaje de Booking registrado (una lectura del momento, también para un mes ya terminado). */
+  /** Último puntaje de Booking registrado hasta el cierre del mes. */
   booking: { value: number | null; goal: number | null };
   survey: { value: number | null; goal: number; responses: number; minResponses: number };
   /** Aseos terminados en el mes, cuántos se inspeccionaron y el tiempo promedio hasta la inspección. */
@@ -149,6 +149,15 @@ export function lastDueClosingDay(reference: string, hour = DEFAULT_CLOSING_DEAD
   let day = addDays(santiagoToday(now), -1);
   while (closingDeadline(day, hour).getTime() > now.getTime()) day = addDays(day, -1);
   return reference < day ? reference : day;
+}
+
+/**
+ * Hasta qué fecha se busca el puntaje de Booking de un mes: su último día (o hoy, si aún corre), para que las
+ * lecturas posteriores no cambien un mes cerrado. Los meses hasta noviembre de 2026 quedan con la lectura
+ * vigente al 30-11-2026, con la que se calcularon.
+ */
+export function bookingReadingCutoff(reference: string) {
+  return reference > "2026-11-30" ? reference : "2026-11-30";
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

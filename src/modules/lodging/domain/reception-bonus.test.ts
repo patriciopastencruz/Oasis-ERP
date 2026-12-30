@@ -5,6 +5,7 @@ import {
   MAX_MISSED_INDICATORS,
   closingDeadline,
   lastDueClosingDay,
+  bookingReadingCutoff,
   computeBonus,
   isWeekendDay,
   tierFactor,
@@ -347,5 +348,17 @@ describe("diciembre: plazo de cierre hasta las 10:00 y mejoras (opcional)", () =
     });
     expect(bad.blockedByMisses).toBe(true);
     expect(bad.amount).toBe(0);
+  });
+});
+
+describe("puntaje de Booking de cada mes", () => {
+  it("un mes cerrado no toma lecturas posteriores a su cierre", () => {
+    expect(bookingReadingCutoff("2026-12-31")).toBe("2026-12-31");
+    expect(bookingReadingCutoff("2027-01-31")).toBe("2027-01-31");
+  });
+
+  it("noviembre y anteriores quedan con la lectura vigente al 30-11", () => {
+    expect(bookingReadingCutoff("2026-11-30")).toBe("2026-11-30");
+    expect(bookingReadingCutoff("2026-10-31")).toBe("2026-11-30");
   });
 });
