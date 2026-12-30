@@ -38,6 +38,11 @@ const PUBLIC = [
   "/chats.webmanifest",
   // Manifiesto de la app "Oasis ERP" (las páginas del ERP sí piden sesión).
   "/erp.webmanifest",
+  // Autorizar el conector de Claude: la página pide sesión por su cuenta para
+  // no perder el authorization_id al pasar por /login.
+  "/oauth/consent",
+  // Metadatos públicos del conector (sin datos de la empresa).
+  "/.well-known/oauth-protected-resource",
 ];
 // El dominio propio (oasis-erp.cl) reemplazó a la URL de Vercel como
 // dirección oficial. Quien entre por el link antiguo ve un aviso con botón
