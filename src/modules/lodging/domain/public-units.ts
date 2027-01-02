@@ -4,6 +4,7 @@
 export const PUBLIC_UNITS = {
   "hostal-uruguay": { code: "HU", label: "Hostal Oasis Atacama" },
   "hostal-oasis-campestre": { code: "HOB", label: "Hostal Oasis Campestre" },
+  "hostal-oasis-modulares": { code: "HOC", label: "Hostal Oasis Modulares" },
 } as const;
 
 export type PublicUnitSlug = keyof typeof PUBLIC_UNITS;
