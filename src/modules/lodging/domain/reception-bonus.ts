@@ -75,6 +75,8 @@ export type BonusInput = {
   };
   /** Corrección de administración: motivo por el que el orden administrativo se da por cumplido este mes. */
   orderCorrection?: string | null;
+  /** Corrección de administración: motivo por el que el puntaje de Booking se da por cumplido este mes. */
+  bookingCorrection?: string | null;
   /** Mejoras (opcional): peso del indicador (0 = no existe ese mes) y el motivo de aprobación, si administración la dio. */
   improvements?: { weight: number; approvedReason: string | null } | null;
 };
@@ -197,9 +199,12 @@ export function computeBonus(input: BonusInput) {
     row("adr", a.value, a.goal, () =>
       a.goal === null ? { na: "Sin meta de venta promedio" } : a.value === null ? { na: "Sin datos del mes" } : { factor: a.value + 1e-9 >= a.goal ? 1 : 0 },
     ),
-    row("booking", b.value, b.goal, () =>
-      b.goal === null ? { na: "Sin meta de puntaje" } : b.value === null ? { na: "Sin puntaje registrado" } : { factor: b.value + 1e-9 >= b.goal ? 1 : 0 },
-    ),
+    row("booking", b.value, b.goal, () => {
+      if (b.goal === null) return { na: "Sin meta de puntaje" };
+      // Se conserva el puntaje real en la fila: solo cambia el resultado.
+      if (input.bookingCorrection?.trim()) return { factor: 1, corrected: true };
+      return b.value === null ? { na: "Sin puntaje registrado" } : { factor: b.value + 1e-9 >= b.goal ? 1 : 0 };
+    }),
     row("survey", s.value, s.goal, () => {
       const enough = s.responses >= s.minResponses;
       const good = enough && s.value !== null && s.value + 1e-9 >= s.goal;

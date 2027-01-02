@@ -362,3 +362,21 @@ describe("puntaje de Booking de cada mes", () => {
     expect(bookingReadingCutoff("2026-10-31")).toBe("2026-11-30");
   });
 });
+
+describe("corrección de administración al puntaje de Booking", () => {
+  const low = { ...base, booking: { value: 7.9, goal: 8 } };
+  it("lo da por cumplido sin cambiar el puntaje real y deja de contar como incumplido", () => {
+    const without = computeBonus(low);
+    const fixed = computeBonus({ ...low, bookingCorrection: "Diferencia de una décima; volvió a la meta." });
+    expect(row(without, "booking").status).toBe("miss");
+    expect(row(fixed, "booking").status).toBe("met");
+    expect(row(fixed, "booking").corrected).toBe(true);
+    expect(row(fixed, "booking").value).toBe(7.9);
+    expect(fixed.missedCount).toBe(without.missedCount - 1);
+    expect(fixed.points).toBeCloseTo(100, 5);
+  });
+  it("sin motivo no cambia nada, y sin meta sigue sin evaluarse", () => {
+    expect(row(computeBonus({ ...low, bookingCorrection: "  " }), "booking").status).toBe("miss");
+    expect(row(computeBonus({ ...base, booking: { value: 7, goal: null }, bookingCorrection: "motivo" }), "booking").status).toBe("na");
+  });
+});

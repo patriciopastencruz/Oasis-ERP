@@ -127,19 +127,20 @@ async function loadUnit(supabase: Supabase, unit: Unit, month: string, start: st
       .order("recorded_on", { ascending: false })
       .limit(1)
       .maybeSingle(),
-    // Correcciones de administración del mes (orden dado por cumplido, mejoras aprobadas), visibles en el reporte.
+    // Correcciones de administración del mes (orden o Booking dados por cumplidos, mejoras aprobadas), visibles en el reporte.
     supabase
       .from("lodging_bonus_adjustments")
       .select("kind,reason")
       .eq("business_unit_id", unit.id)
       .eq("month", start)
-      .in("kind", ["order_met", "improvements_met"])
+      .in("kind", ["order_met", "improvements_met", "booking_met"])
       .is("voided_at", null),
   ]);
   for (const r of [configRes, closingsRes, surveysRes, bookingRes, adjustmentsRes]) if (r.error) throw r.error;
   const adjustmentReason = (kind: string) => ((adjustmentsRes.data ?? []).find((a) => a.kind === kind)?.reason as string | undefined) ?? null;
   const orderCorrection = adjustmentReason("order_met");
   const improvementsApproval = adjustmentReason("improvements_met");
+  const bookingCorrection = adjustmentReason("booking_met");
 
   const c = configRes.data;
   const base: BonusConfig = c
@@ -253,6 +254,7 @@ async function loadUnit(supabase: Supabase, unit: Unit, month: string, start: st
       },
       // La corrección del orden es del bono de recepción del hostal; la evaluación de fin de semana de la persona de apoyo no la usa.
       orderCorrection: weekendOnly ? null : orderCorrection,
+      bookingCorrection: weekendOnly ? null : bookingCorrection,
       // Las mejoras (opcional) son del bono de recepción del hostal, no de la evaluación de fin de semana.
       improvements: !weekendOnly && config.improvementsWeight > 0 ? { weight: config.improvementsWeight, approvedReason: improvementsApproval } : null,
     };
@@ -278,6 +280,7 @@ async function loadUnit(supabase: Supabase, unit: Unit, month: string, start: st
     config,
     input,
     orderCorrection,
+    bookingCorrection,
     improvementsApproval,
     goals,
     bookingRecordedOn: bookingReading?.recordedOn ?? null,
